@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZEUS — Risk-normalized autopilot.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0a0b; --panel:#0e0e10; --line:#1e1f23; --line2:#2a2c31;
+    --text:#ececee; --mute:#8b8f97; --dim:#5a5e66;
+    --acc:#7cc4ff; --acc2:#bfe3ff; --green:#5fd49a; --red:#ff5a4e; --amber:#ffb454;
+    --sans:"Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--text);font-family:var(--mono);font-weight:400;font-size:13px;
+       min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+  ::selection{background:var(--acc);color:#000}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:
+      radial-gradient(900px 600px at 78% 22%, rgba(124,196,255,.07), transparent 60%),
+      radial-gradient(700px 500px at 10% 90%, rgba(255,255,255,.025), transparent 60%)}
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55))}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1480px;margin:0 auto;padding:0 clamp(20px,4vw,64px) 80px;position:relative;z-index:1}
+
+  /* ---------- nav + ticker ---------- */
+  nav{position:sticky;top:0;z-index:20;background:rgba(10,10,11,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+  .nav-in{max-width:1480px;margin:0 auto;padding:0 clamp(20px,4vw,64px);height:64px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+  .logo{display:flex;align-items:center;gap:12px;font:700 17px var(--sans);letter-spacing:.04em}
+  .logo svg{display:block}
+  .links{display:flex;gap:28px;color:var(--mute);font-size:12px}
+  .links a:hover{color:var(--text)}
+  .links b{color:var(--dim);font-weight:400}
+  .btn{display:inline-flex;align-items:center;gap:8px;font:500 12px var(--mono);letter-spacing:.02em;padding:12px 18px;cursor:pointer;
+       border:1px solid var(--line2);background:transparent;color:var(--text);transition:background .25s,border-color .25s,color .25s,box-shadow .25s}
+  .btn:hover{border-color:#5a5e66;background:rgba(255,255,255,.03)}
+  .btn.solid{background:#ececee;color:#0a0a0b;border-color:#ececee}
+  .btn.solid:hover{background:#fff;box-shadow:0 0 30px rgba(255,255,255,.15)}
+  .btn.sm{padding:7px 11px;font-size:11px}
+  @media(max-width:900px){.links{display:none}}
+  .ticker{display:flex;align-items:center;border-bottom:1px solid var(--line);height:34px;overflow:hidden;font-size:11px;background:rgba(10,10,11,.6);position:relative;z-index:2}
+  .tk-live{flex:none;padding:0 16px;color:var(--acc);height:100%;display:flex;align-items:center;gap:8px;border-right:1px solid var(--line);background:var(--bg);z-index:1}
+  .tk-live i{width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc);animation:pulse 1.6s infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  .tk-track{display:flex;gap:40px;white-space:nowrap;animation:marquee 60s linear infinite;padding-left:24px;color:var(--mute)}
+  .tk-track span b{color:var(--text);font-weight:500}
+  .tk-track .up{color:var(--green)} .tk-track .dn{color:var(--red)}
+  @keyframes marquee{to{transform:translateX(-50%)}}
+
+  /* ---------- hero ---------- */
+  header.hero{display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:clamp(24px,4vw,72px);min-height:calc(100vh - 98px);padding:40px 0}
+  .meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:11px;letter-spacing:.02em}
+  .meta span+span::before{content:"·";margin-right:14px;color:var(--dim)}
+  .kicker{margin-top:26px;display:inline-flex;align-items:center;gap:10px;font-size:12px;color:var(--acc2);letter-spacing:.04em}
+  .kicker::before{content:"";width:8px;height:8px;background:var(--acc);box-shadow:0 0 12px var(--acc)}
+  h1{font:600 clamp(36px,4.5vw,92px)/1.02 var(--sans);letter-spacing:-.035em;margin-top:14px;white-space:nowrap}
+  h1 .acc{color:var(--acc);text-shadow:0 0 40px rgba(124,196,255,.35)}
+  h1 .w{display:inline-block;opacity:0;filter:blur(12px);transform:translateY(20px);animation:word 1.2s cubic-bezier(.16,1,.3,1) forwards}
+  @keyframes word{to{opacity:1;filter:none;transform:none}}
+  .rule{width:64px;height:2px;background:var(--acc);margin:26px 0 30px;box-shadow:0 0 16px rgba(124,196,255,.6)}
+  .abstract{border-left:1px solid var(--line2);padding-left:20px;max-width:620px;color:#c4c7cc;font:400 clamp(14px,1.05vw,17px)/1.65 var(--sans)}
+  .abstract b{color:var(--text);font-weight:600}
+  .abstract i{font-style:normal;color:var(--acc2)}
+  .cta{display:flex;gap:12px;margin-top:32px;flex-wrap:wrap}
+  .quote{margin-top:34px;color:var(--dim);font-size:11px;letter-spacing:.02em;max-width:560px;line-height:1.7}
+  .quote b{color:var(--mute);font-weight:400}
+  @media(max-width:980px){
+    header.hero{grid-template-columns:1fr;min-height:0}
+    h1{white-space:normal;font-size:clamp(40px,11vw,72px)}
+    .quote{white-space:normal}
+  }
+
+  /* figure frame with corner brackets */
+  .fig{position:relative;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.015),transparent 60%),rgba(12,12,14,.7);
+       box-shadow:0 40px 120px -50px rgba(0,0,0,.9), 0 0 0 1px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.03)}
+  .brk{position:absolute;inset:-6px;pointer-events:none;--c:#6a6e76;
+    background:
+      linear-gradient(var(--c),var(--c)) top left/16px 1px no-repeat, linear-gradient(var(--c),var(--c)) top left/1px 16px no-repeat,
+      linear-gradient(var(--c),var(--c)) top right/16px 1px no-repeat, linear-gradient(var(--c),var(--c)) top right/1px 16px no-repeat,
+      linear-gradient(var(--c),var(--c)) bottom left/16px 1px no-repeat, linear-gradient(var(--c),var(--c)) bottom left/1px 16px no-repeat,
+      linear-gradient(var(--c),var(--c)) bottom right/16px 1px no-repeat, linear-gradient(var(--c),var(--c)) bottom right/1px 16px no-repeat}
+  .fig-top,.fig-bot{position:absolute;left:16px;right:16px;display:flex;justify-content:space-between;font-size:11px;color:var(--mute);z-index:2;pointer-events:none}
+  .fig-top{top:14px}.fig-bot{bottom:14px}
+  .fig-top,.fig-bot{white-space:nowrap;gap:12px}
+  .fig-bot b{font-weight:500}
+  header.hero .hero-fig{min-width:min(100%,460px)}
+  .fig-top b{color:var(--text);font-weight:500}
+  .fig-bot .hint{color:var(--acc)}
+  .hero-fig{aspect-ratio:1/1;width:100%;max-width:min(680px,80vh);justify-self:center}
+  #hero{position:absolute;inset:0;width:100%;height:100%}
+  .figcap{margin-top:14px;font:400 12.5px/1.6 var(--sans);color:var(--mute)}
+  .figcap b{color:var(--text);font-weight:600}
+
+  /* ---------- sections ---------- */
+  section{padding-top:110px;scroll-margin-top:70px}
+  .sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:32px;flex-wrap:wrap;margin-bottom:28px;border-top:1px solid var(--line);padding-top:26px}
+  .sec-num{font-size:11px;color:var(--acc);letter-spacing:.06em}
+  .sec-head h2{font:600 clamp(30px,3.4vw,54px)/1.05 var(--sans);letter-spacing:-.03em;margin-top:10px}
+  .sec-head p{max-width:520px;color:var(--mute);font:400 14px/1.65 var(--sans)}
+
+  .panel{position:relative;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.02),transparent 30%),var(--panel);padding:26px;
+         box-shadow:0 30px 80px -45px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.035);overflow:hidden}
+  .panel::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s;
+    background:radial-gradient(500px circle at var(--mx,50%) var(--my,0%),rgba(124,196,255,.06),transparent 60%)}
+  .panel:hover::after{opacity:1}
+  .p-label{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--mute);letter-spacing:.04em;margin-bottom:20px}
+  .p-label b{color:var(--text);font-weight:500}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px}
+  .grid2.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  @media(max-width:980px){.grid2,.grid2.even{grid-template-columns:1fr}}
+
+  /* market */
+  .market{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center;margin-bottom:18px}
+  @media(max-width:1100px){.market{grid-template-columns:1fr}}
+  .coins{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .chip{background:none;border:1px solid var(--line2);color:var(--mute);font:500 11px var(--mono);padding:8px 12px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:#4a4e56}
+  .chip.on{background:var(--text);color:#000;border-color:var(--text)}
+  .coin-in{width:96px;background:none;border:1px solid var(--line2);color:var(--text);font:500 11px var(--mono);padding:8px 10px;outline:0;text-transform:uppercase}
+  .coin-in:focus{border-color:var(--acc)}
+  .mstats{display:grid;grid-template-columns:repeat(6,1fr);border:1px solid var(--line)}
+  @media(max-width:760px){.mstats{grid-template-columns:repeat(3,1fr)}}
+  .ms{padding:12px 14px;border-right:1px solid var(--line)}
+  .ms:last-child{border-right:0}
+  .ms .k{font-size:10px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+  .ms .v{font-size:15px;margin-top:5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .mstatus{font-size:11px;color:var(--dim);margin-top:10px}
+
+  /* autopilot */
+  .ap-bar{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:22px}
+  .ap-state{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:9px;font:600 11px var(--mono);letter-spacing:.1em;padding:8px 13px;border:1px solid var(--line2)}
+  .pill i{width:8px;height:8px;background:var(--dim)}
+  .pill.run{border-color:rgba(95,212,154,.45);color:var(--green)} .pill.run i{background:var(--green);box-shadow:0 0 12px var(--green);animation:blink 1.4s infinite}
+  .pill.halt{border-color:rgba(255,90,78,.45);color:var(--red)} .pill.halt i{background:var(--red);box-shadow:0 0 12px var(--red)}
+  .pill.cool{border-color:rgba(255,180,84,.45);color:var(--amber)} .pill.cool i{background:var(--amber)}
+  @keyframes blink{50%{opacity:.25}}
+  .ap-mode{font-size:11px;color:var(--mute);letter-spacing:.04em}
+  .ap-mode b{color:var(--acc2);font-weight:500}
+  .ap-btns{display:flex;gap:8px;flex-wrap:wrap}
+  .ap-kpis{display:grid;grid-template-columns:repeat(6,1fr);border:1px solid var(--line)}
+  @media(max-width:900px){.ap-kpis{grid-template-columns:repeat(3,1fr)}}
+  .ap-kpis .ms .v{font-size:19px}
+  .ap-kpis .ms .s{font-size:10px;color:var(--dim);margin-top:4px}
+  .mind{height:390px;overflow:auto;font:400 12px/1.6 var(--mono);scrollbar-width:thin;scrollbar-color:#2a2c31 transparent;
+        mask-image:linear-gradient(180deg,#000 85%,transparent)}
+  .mind .ln{display:grid;grid-template-columns:44px 52px 1fr;gap:10px;padding:5px 0;border-bottom:1px dashed rgba(255,255,255,.04)}
+  .mind .ln.new{animation:lnIn .6s cubic-bezier(.16,1,.3,1)}
+  @keyframes lnIn{from{opacity:0;transform:translateY(-6px)}}
+  .mind .tm{color:var(--dim)} .mind .msg{color:#c4c7cc}
+  .mind .tg{font-weight:600;font-size:10px;letter-spacing:.06em;align-self:start;padding:1px 0}
+  .tg.LONG,.tg.WIN,.tg.TP,.tg.BE{color:var(--green)} .tg.SHORT,.tg.LOSS,.tg.HALT{color:var(--red)} .tg.COOL,.tg.SKIP{color:var(--amber)}
+  .tg.SCAN{color:var(--dim)} .tg.SYS{color:var(--acc)}
+  .caret{display:inline-block;width:7px;height:13px;background:var(--acc);vertical-align:-2px;animation:blink 1s steps(1) infinite;margin-left:4px}
+  table.ap{width:100%;border-collapse:collapse;font:400 12px var(--mono);font-variant-numeric:tabular-nums}
+  table.ap th{text-align:left;font-weight:400;font-size:10px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase;padding:0 8px 10px 0;border-bottom:1px solid var(--line)}
+  table.ap th,table.ap td{text-align:left}
+  table.ap td{padding:11px 8px 11px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+  table.ap tr:last-child td{border-bottom:0}
+  table.ap .why{color:var(--mute);white-space:normal;font-size:11px}
+  .scan-bar{position:relative;height:3px;background:var(--line);margin-top:6px;width:90px}
+  .scan-bar i{position:absolute;left:0;top:0;bottom:0;background:var(--acc);box-shadow:0 0 8px var(--acc)}
+  .empty{color:var(--dim);font-size:12px;padding:22px 0;text-align:center}
+  #apCurve{width:100%;height:240px;display:block}
+  .ap-set summary{cursor:pointer;list-style:none;font-size:11px;color:var(--mute);letter-spacing:.04em;display:flex;justify-content:space-between}
+  .ap-set summary::-webkit-details-marker{display:none}
+  .ap-set summary b{color:var(--text);font-weight:500}
+  .ap-set[open] summary{margin-bottom:22px}
+  .ap-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}
+  @media(max-width:900px){.ap-grid{grid-template-columns:repeat(2,1fr)}}
+  .rules{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);margin-top:18px}
+  @media(max-width:900px){.rules{grid-template-columns:1fr}}
+  .rule-c{padding:18px;border-right:1px solid var(--line);font:400 13px/1.6 var(--sans);color:var(--mute)}
+  .rule-c:last-child{border-right:0}
+  .rule-c b{display:block;color:var(--text);font:500 11px var(--mono);letter-spacing:.06em;margin-bottom:8px}
+  .disc{font-size:11px;color:var(--dim);margin-top:14px;display:flex;gap:10px;align-items:center}
+  .disc::before{content:"";width:6px;height:6px;background:var(--amber)}
+
+  /* inputs */
+  .field{margin-bottom:18px}
+  .field label{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--mute);margin-bottom:6px;gap:8px}
+  .field label small{color:var(--dim);font-size:11px}
+  .inp{display:flex;align-items:center;border-bottom:1px solid var(--line2);transition:border-color .25s,box-shadow .25s}
+  .inp:focus-within{border-color:var(--acc);box-shadow:0 1px 0 0 var(--acc), 0 10px 24px -18px rgba(124,196,255,.5)}
+  .inp span{color:var(--dim);font-size:13px;padding-right:8px}
+  input[type=number]{flex:1;background:none;border:0;outline:0;color:var(--text);font:500 20px var(--mono);padding:6px 0;width:100%;min-width:0}
+  input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  input[type=number]{-moz-appearance:textfield}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .row3{display:grid;grid-template-columns:1.3fr .7fr;gap:12px}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:1px;background:var(--line2);outline:0;margin:14px 0 4px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;background:var(--text);cursor:pointer;box-shadow:0 0 0 4px rgba(255,255,255,.06),0 0 14px rgba(124,196,255,.45)}
+  input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:0;background:var(--text);cursor:pointer}
+  .seg{display:inline-grid;grid-auto-flow:column;border:1px solid var(--line2)}
+  .seg button{background:none;border:0;color:var(--mute);font:500 11px var(--mono);padding:9px 16px;cursor:pointer;transition:.2s;letter-spacing:.04em}
+  .seg button+button{border-left:1px solid var(--line2)}
+  .seg button.on{background:var(--text);color:#000}
+  .seg.side button.on[data-v="1"]{background:var(--green);color:#03140b}
+  .seg.side button.on[data-v="-1"]{background:var(--red);color:#1a0402}
+  .topline{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px;flex-wrap:wrap}
+  .mini{background:none;border:1px solid var(--line2);color:var(--acc);font:500 10px var(--mono);padding:4px 8px;cursor:pointer;letter-spacing:.04em}
+  .mini:hover{border-color:var(--acc)}
+  .sub-h{font-size:11px;color:var(--mute);letter-spacing:.04em;margin:26px 0 12px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:18px}
+  .tp-row{display:grid;grid-template-columns:28px 1.4fr .8fr;gap:12px;align-items:end;margin-bottom:10px}
+  .tp-row .n{font-size:11px;color:var(--green);padding-bottom:10px}
+  .tp-row input[type=number]{font-size:16px}
+  .check{display:flex;gap:10px;align-items:center;font-size:11px;color:var(--mute);cursor:pointer;margin-top:6px;user-select:none}
+  .check input{appearance:none;width:14px;height:14px;border:1px solid var(--line2);display:grid;place-items:center;cursor:pointer;margin:0}
+  .check input:checked{background:var(--acc);border-color:var(--acc);box-shadow:0 0 10px rgba(124,196,255,.5)}
+
+  /* answer */
+  .answer{font-size:11px;letter-spacing:.06em;color:var(--mute);display:flex;gap:10px;align-items:center}
+  .tag{font:600 10px var(--mono);padding:3px 7px;letter-spacing:.06em}
+  .tag.l{background:rgba(95,212,154,.12);color:var(--green)} .tag.s{background:rgba(255,90,78,.12);color:var(--red)}
+  .big{font:600 clamp(54px,6.4vw,104px)/1 var(--sans);letter-spacing:-.04em;margin:12px 0 10px;font-variant-numeric:tabular-nums;
+       background:linear-gradient(180deg,#fff 40%,#9aa0a8);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .big.bad{background:linear-gradient(180deg,#ff8a80 30%,#c2382e);-webkit-background-clip:text;background-clip:text}
+  .subtxt{color:var(--mute);font:400 14px/1.65 var(--sans)}
+  .subtxt b{color:var(--text);font-weight:600}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);margin-top:22px}
+  @media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .st{padding:13px 14px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .st:nth-child(4n){border-right:0}
+  .st:nth-last-child(-n+4){border-bottom:0}
+  .st .k{font-size:10px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+  .st .v{font-size:16px;margin-top:5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .st .s{font-size:10px;color:var(--dim);margin-top:2px;white-space:nowrap}
+  .warns{margin-top:14px;display:grid;gap:8px}
+  .warn{font:400 12.5px/1.5 var(--sans);padding:10px 14px;border-left:2px solid;background:rgba(255,255,255,.02)}
+  .warn.r{color:#ff9f97;border-color:var(--red);background:rgba(255,90,78,.05)}
+  .warn.a{color:#ffd29a;border-color:var(--amber);background:rgba(255,180,84,.05)}
+  .warn.ok{color:#9fe8c2;border-color:var(--green);background:rgba(95,212,154,.04)}
+  .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+
+  /* lever */
+  .lever svg{width:100%;height:auto;display:block;overflow:visible;margin-top:10px}
+  .beam{transition:transform .9s cubic-bezier(.34,1.56,.64,1);transform-box:view-box}
+  .fulcrum{transition:transform .9s cubic-bezier(.34,1.56,.64,1)}
+  .lever-cap{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-top:2px}
+
+  /* ladder */
+  .ladder{position:relative;height:460px;margin:34px 0 26px}
+  .lz{position:absolute;left:0;right:0;transition:top .7s cubic-bezier(.16,1,.3,1),height .7s cubic-bezier(.16,1,.3,1)}
+  .lz.risk{background:linear-gradient(90deg,rgba(255,90,78,.0),rgba(255,90,78,.09) 40%,rgba(255,90,78,.0))}
+  .lz.rew{background:linear-gradient(90deg,rgba(95,212,154,.0),rgba(95,212,154,.08) 40%,rgba(95,212,154,.0))}
+  .lv{position:absolute;left:0;right:0;height:0;transition:top .7s cubic-bezier(.16,1,.3,1)}
+  .lv .ln{position:absolute;left:120px;right:150px;top:0;border-top:1px solid}
+  .lv .ln.d{border-top-style:dashed}
+  .lv .dot{position:absolute;left:120px;top:-3.5px;width:7px;height:7px;transform:translateX(-50%)}
+  .lv .lbl{position:absolute;left:0;width:110px;font-size:11px;transform:translateY(-50%);transition:top .7s cubic-bezier(.16,1,.3,1);white-space:nowrap}
+  .lv .lbl small{display:block;color:var(--dim);font-size:10px}
+  .lv .val{position:absolute;right:0;width:140px;text-align:right;font-size:12px;transform:translateY(-50%);font-variant-numeric:tabular-nums;transition:top .7s cubic-bezier(.16,1,.3,1);white-space:nowrap}
+  .lv .val small{display:block;color:var(--dim);font-size:10px}
+  .ladder-axis{position:absolute;left:120px;top:-14px;bottom:-14px;border-left:1px solid var(--line)}
+
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{font-size:10px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase;font-weight:400;text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  td{padding:11px 6px;border-bottom:1px solid var(--line);text-align:right;font-size:13px}
+  tr.tot td{border-bottom:0;font-weight:500;color:var(--text)}
+  .rr-bars{margin-top:22px;display:grid;gap:10px}
+  .bar{display:grid;grid-template-columns:70px 1fr 90px;gap:12px;align-items:center;font-size:11px;color:var(--mute)}
+  .bar .tr{height:8px;background:rgba(255,255,255,.04);position:relative}
+  .bar .tr i{position:absolute;left:0;top:0;bottom:0;transition:width .7s cubic-bezier(.16,1,.3,1)}
+  .bar .n{text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+
+  /* sessions */
+  .clock{display:flex;gap:40px;flex-wrap:wrap;align-items:flex-end;margin-bottom:26px}
+  .clock .big2{font:600 clamp(38px,4vw,64px)/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .clock .k{font-size:10px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
+  .clock .acc{color:var(--acc);text-shadow:0 0 24px rgba(124,196,255,.4)}
+  .ses{position:relative;border:1px solid var(--line);padding:16px 0 30px}
+  .ses-row{position:relative;height:30px;margin:4px 0}
+  .ses-row .nm{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--dim);z-index:1}
+  .band{position:absolute;top:4px;bottom:4px;border:1px solid;display:flex;align-items:center;padding:0 8px;font-size:10px;letter-spacing:.04em;overflow:hidden;white-space:nowrap;transition:box-shadow .4s, background .4s}
+  .band.on{box-shadow:0 0 24px -4px currentColor}
+  .now{position:absolute;top:0;bottom:22px;width:1px;background:var(--acc);box-shadow:0 0 12px var(--acc);z-index:2}
+  .now::before{content:"NOW";position:absolute;top:-2px;left:6px;font-size:9px;color:var(--acc);letter-spacing:.08em}
+  .hours{position:absolute;left:0;right:0;bottom:6px;height:14px}
+  .hours span{position:absolute;font-size:10px;color:var(--dim);transform:translateX(-50%)}
+  .ses-info{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:22px}
+  @media(max-width:900px){.ses-info{grid-template-columns:1fr}}
+  .si{border-left:1px solid var(--line2);padding-left:16px;font:400 13.5px/1.6 var(--sans);color:var(--mute)}
+  .si b{display:block;font:500 11px var(--mono);color:var(--text);letter-spacing:.04em;margin-bottom:4px}
+
+  /* forecast */
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-bottom:6px}
+  @media(max-width:640px){.controls{grid-template-columns:1fr}}
+  .ctl .top{display:flex;justify-content:space-between;font-size:11px;color:var(--mute)}
+  .ctl .top b{color:var(--text);font-weight:500;font-size:14px}
+  #cv{width:100%;height:440px;display:block;cursor:crosshair}
+  .chart{position:relative;margin-top:14px}
+  .legend{display:flex;gap:20px;flex-wrap:wrap;font-size:11px;color:var(--mute);margin-top:16px}
+  .legend i{display:inline-block;width:18px;height:2px;vertical-align:middle;margin-right:7px}
+  .legend i.band2{height:10px;background:rgba(124,196,255,.14);border:1px solid rgba(124,196,255,.3)}
+  .tip{position:absolute;top:0;pointer-events:none;background:rgba(12,12,14,.94);border:1px solid var(--line2);padding:12px 14px;font-size:12px;min-width:210px;
+       opacity:0;transition:opacity .2s;z-index:2;box-shadow:0 20px 50px -20px #000}
+  .tip.on{opacity:1}
+  .tip .h{font-size:10px;letter-spacing:.08em;color:var(--acc);text-transform:uppercase;margin-bottom:8px}
+  .tip .r{display:flex;justify-content:space-between;gap:18px;line-height:1.85;color:var(--mute)}
+  .tip .r b{font-weight:500;color:var(--text);font-variant-numeric:tabular-nums}
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);border:1px solid var(--line);margin-top:18px}
+  @media(max-width:900px){.kpis{grid-template-columns:repeat(3,1fr)}}
+  .kpi{padding:14px;border-right:1px solid var(--line)}
+  .kpi:last-child{border-right:0}
+  .kpi .k{font-size:10px;letter-spacing:.06em;color:var(--dim);text-transform:uppercase}
+  .kpi .v{font-size:18px;margin-top:6px;font-variant-numeric:tabular-nums}
+  .kpi .s{font-size:10px;color:var(--dim);margin-top:3px}
+  .verdict{font:500 clamp(17px,1.5vw,22px)/1.45 var(--sans);margin-top:20px;letter-spacing:-.01em;max-width:1100px}
+  .verdict .g{color:var(--green)} .verdict .r{color:var(--red)} .verdict .y{color:var(--acc2)}
+
+  /* ---------- atmosphere for the lower page ---------- */
+  #progress{position:fixed;top:0;left:0;height:2px;width:0;background:linear-gradient(90deg,transparent,var(--acc));box-shadow:0 0 12px var(--acc);z-index:30}
+  section{position:relative}
+  section::before{content:"";position:absolute;z-index:-1;pointer-events:none;width:900px;height:700px;filter:blur(10px);
+    background:radial-gradient(closest-side,rgba(124,196,255,.065),transparent);animation:drift 18s ease-in-out infinite alternate}
+  #s1::before{left:-260px;top:40px} #s2::before{right:-300px;top:120px;animation-delay:-6s} #s3::before{left:20%;top:60px;animation-delay:-3s} #s4::before{right:-200px;top:200px;animation-delay:-9s}
+  @keyframes drift{to{transform:translate(80px,40px) scale(1.1)}}
+  .sec-head{position:relative;border-top:0}
+  .sec-head::before{content:"";position:absolute;left:0;top:0;height:1px;width:100%;transform-origin:left;transform:scaleX(0);
+    background:linear-gradient(90deg,var(--acc),rgba(124,196,255,.25) 30%,var(--line) 60%);box-shadow:0 0 10px rgba(124,196,255,.35);
+    transition:transform 1.6s cubic-bezier(.16,1,.3,1) .1s}
+  .sec-head::after{content:"";position:absolute;left:0;top:-2px;width:5px;height:5px;background:#fff;box-shadow:0 0 10px var(--acc),0 0 22px var(--acc);opacity:0}
+  .sec-head.in::before{transform:scaleX(1)}
+  .sec-head.in::after{animation:spark 1.6s cubic-bezier(.16,1,.3,1) .1s forwards}
+  @keyframes spark{0%{opacity:1;left:0}90%{opacity:1}100%{opacity:0;left:100%}}
+  .ghost{position:absolute;right:-.04em;top:-.42em;z-index:-1;pointer-events:none;user-select:none;white-space:nowrap;
+    font:700 clamp(90px,13vw,230px)/1 var(--sans);letter-spacing:-.05em;color:transparent;
+    -webkit-text-stroke:1px rgba(255,255,255,.07);
+    mask-image:linear-gradient(180deg,#000 30%,transparent 95%);-webkit-mask-image:linear-gradient(180deg,#000 30%,transparent 95%)}
+  .sec-head .ghost{transition:transform 1.6s cubic-bezier(.16,1,.3,1),opacity 1.6s;opacity:0;transform:translateY(30px)}
+  .sec-head.in .ghost{opacity:1;transform:none}
+  .sec-head h2 .acc{color:var(--acc);text-shadow:0 0 30px rgba(124,196,255,.35)}
+
+  /* panels: glowing corners + a slow light sweep on the top edge */
+  .pbrk{position:absolute;inset:0;pointer-events:none;z-index:1;--c:rgba(124,196,255,.55);
+    background:
+      linear-gradient(var(--c),var(--c)) top left/12px 1px no-repeat, linear-gradient(var(--c),var(--c)) top left/1px 12px no-repeat,
+      linear-gradient(var(--c),var(--c)) top right/12px 1px no-repeat, linear-gradient(var(--c),var(--c)) top right/1px 12px no-repeat,
+      linear-gradient(var(--c),var(--c)) bottom left/12px 1px no-repeat, linear-gradient(var(--c),var(--c)) bottom left/1px 12px no-repeat,
+      linear-gradient(var(--c),var(--c)) bottom right/12px 1px no-repeat, linear-gradient(var(--c),var(--c)) bottom right/1px 12px no-repeat}
+  .panel::before{content:"";position:absolute;top:0;left:-40%;width:40%;height:1px;z-index:2;pointer-events:none;
+    background:linear-gradient(90deg,transparent,rgba(191,227,255,.9),transparent);animation:glint 7s cubic-bezier(.4,0,.2,1) infinite;animation-delay:calc(var(--d,0) * -1.3s)}
+  @keyframes glint{0%{left:-40%}35%,100%{left:110%}}
+  .big{filter:drop-shadow(0 0 28px rgba(124,196,255,.18))}
+
+  /* formula marquee between hero and §1 */
+  .formulas{position:relative;margin:10px calc(-1 * clamp(20px,4vw,64px)) 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden;padding:26px 0;
+    mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+  .f-track{display:flex;gap:70px;white-space:nowrap;animation:marquee 70s linear infinite;width:max-content}
+  .f-track span{font:500 clamp(26px,3vw,46px)/1 var(--sans);letter-spacing:-.02em;color:transparent;-webkit-text-stroke:1px rgba(236,240,245,.28);display:flex;align-items:center;gap:70px}
+  .f-track span::after{content:"⚡";-webkit-text-stroke:0;color:var(--acc);font-size:.5em;text-shadow:0 0 14px var(--acc)}
+  .f-track b{color:var(--acc2);-webkit-text-stroke:0;font-weight:500;text-shadow:0 0 20px rgba(124,196,255,.35)}
+  .f-cap{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);letter-spacing:.06em;padding:12px 0 0}
+
+  footer{margin-top:120px;border-top:1px solid var(--line);padding-top:26px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:var(--dim);font-size:11px;line-height:1.8}
+
+  .fade{opacity:0;transform:translateY(14px);animation:in 1s cubic-bezier(.16,1,.3,1) forwards}
+  @keyframes in{to{opacity:1;transform:none;filter:none}}
+  .reveal{opacity:0;transform:translateY(28px);transition:opacity 1.1s cubic-bezier(.16,1,.3,1),transform 1.1s cubic-bezier(.16,1,.3,1)}
+  .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion: reduce){ h1 .w,.reveal,.fade{animation:none;opacity:1;filter:none;transform:none;transition:none} .tk-track{animation:none} }
+  .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#ececee;color:#000;font:500 12px var(--mono);padding:11px 16px;opacity:0;transition:.35s;z-index:50;pointer-events:none}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-in">
+    <a class="logo" href="#top">
+      <svg width="20" height="24" viewBox="0 0 20 24" fill="none" style="filter:drop-shadow(0 0 6px rgba(124,196,255,.7))"><path d="M12.5 0 L2 13.5 H9 L6.5 24 L18 9.5 H11 L12.5 0 Z" fill="#ececee"/><path d="M12.5 0 L2 13.5 H9" stroke="#7cc4ff" stroke-width="1"/></svg>
+      ZEUS
+    </a>
+    <div class="links">
+      <a href="#auto"><b>§1</b> Autopilot</a><a href="#s1"><b>§2</b> Sizer</a><a href="#s2"><b>§3</b> Ladder</a><a href="#s3"><b>§4</b> Sessions</a><a href="#s4"><b>§5</b> Forecast</a>
+    </div>
+    <a class="btn" href="#auto">Launch autopilot →</a>
+  </div>
+</nav>
+<div class="ticker">
+  <div class="tk-live"><i></i>LIVE · Hyperliquid</div>
+  <div class="tk-track" id="tkTrack"><span>Connecting to Hyperliquid…</span></div>
+</div>
+
+<div class="wrap">
+
+  <!-- HERO -->
+  <header class="hero" id="top">
+    <div class="hero-text">
+      <div class="meta fade"><span>Ζεύς</span><span>Preprint · v0.3</span><span>Hyperliquid perps</span><span>December 2026</span></div>
+      <div class="kicker fade" style="animation-delay:.1s">Autonomous trading robot for Hyperliquid perps</div>
+      <h1 id="title">Risk-normalized<br><span class="acc">autopilot</span>.</h1>
+      <div class="rule fade" style="animation-delay:.7s"></div>
+      <p class="abstract fade" style="animation-delay:.85s"><b>Abstract.</b> Most accounts don't die from bad entries. They die from size, fear and revenge. Zeus is a robot with none of those. It watches live Hyperliquid markets, enters only when its rules say so, sizes every trade so a stop-out costs <i>exactly your risk</i>, fees and funding included, and manages every exit. It explains each decision in plain words, and it stops itself when the day goes wrong.</p>
+      <div class="cta fade" style="animation-delay:1s">
+        <a class="btn solid" href="#auto">Launch autopilot</a>
+        <a class="btn" href="#s1">Size a trade manually</a>
+      </div>
+      <div class="quote fade" style="animation-delay:1.2s"><b>“Ζεὺς νεφεληγερέτα.”</b> — Zeus, the cloud-gatherer. Every storm starts as a small cloud. So does every liquidation.</div>
+    </div>
+    <div>
+      <div class="fig hero-fig fade" style="animation-delay:.3s" id="heroFig">
+        <div class="brk"></div>
+        <div class="fig-top"><span>fig. 0 — <b>the storm</b> · 130 futures</span><span id="figT">t = 00.00 s</span></div>
+        <canvas id="hero"></canvas>
+        <div class="fig-bot"><span id="figMix" style="letter-spacing:.02em"></span><span id="figXY">x 0.00 · y 0.00</span></div>
+      </div>
+      <p class="figcap fade" style="animation-delay:1.4s"><b>Fig. 0.</b> The storm. Every bolt is one possible future of your account, all striking out from the same point: now. Uncertainty grows as <b>σ√t</b> (dashed cone). Raise your risk in §2 and the whole fan widens; futures that hit ruin turn red.</p>
+    </div>
+  </header>
+
+  <div class="formulas reveal"><div class="f-track" id="fTrack"></div></div>
+  <div class="f-cap"><span>THE MATH UNDER THE HOOD</span><span>EVERY NUMBER ON THIS PAGE COMES FROM ONE OF THESE</span></div>
+
+  <!-- §1 AUTOPILOT -->
+  <section id="auto">
+    <div class="sec-head reveal">
+      <span class="ghost">ΑΥΤΟΜΑΤΟΝ</span><div><div class="sec-num">§1 · AUTOPILOT</div><h2>The robot trades. <span class="acc">You watch.</span></h2></div>
+      <p>Zeus scans BTC, ETH, SOL and HYPE on live Hyperliquid prices, finds entries itself, sizes them with the math below and manages every exit. No fear, no greed, no revenge trades. Paper mode: real prices, virtual orders, no keys.</p>
+    </div>
+
+    <div class="panel reveal">
+      <div class="ap-bar">
+        <div class="ap-state">
+          <span class="pill" id="apPill"><i></i><span id="apPillT">PAUSED</span></span>
+          <span class="ap-mode"><b>PAPER</b> · live Hyperliquid prices · 15m candles · runs while this tab is open</span>
+        </div>
+        <div class="ap-btns">
+          <button class="btn solid sm" id="apStart">▶ Start robot</button>
+          <button class="btn sm" id="apReplay">↺ Replay last 7 days</button>
+          <button class="btn sm" id="apFlat">Close all</button>
+          <button class="btn sm" id="apReset">Reset</button>
+        </div>
+      </div>
+      <div class="ap-kpis">
+        <div class="ms"><div class="k">Equity</div><div class="v" id="apEq">—</div><div class="s" id="apEqS">paper balance</div></div>
+        <div class="ms"><div class="k">Today</div><div class="v" id="apDay">—</div><div class="s" id="apDayS">UTC day</div></div>
+        <div class="ms"><div class="k">All time</div><div class="v" id="apTot">—</div><div class="s" id="apTotS">since reset</div></div>
+        <div class="ms"><div class="k">Win rate</div><div class="v" id="apWr">—</div><div class="s" id="apWrS">closed trades</div></div>
+        <div class="ms"><div class="k">Avg trade</div><div class="v" id="apAvg">—</div><div class="s">in R (risk units)</div></div>
+        <div class="ms"><div class="k">Open risk</div><div class="v" id="apRisk">—</div><div class="s" id="apRiskS">if every stop hits</div></div>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:18px">
+      <div class="panel reveal">
+        <div class="p-label"><span>THE ROBOT'S MIND · <b>every decision, explained</b></span><span id="apClock">—</span></div>
+        <div class="mind" id="apLog"></div>
+      </div>
+      <div class="panel reveal">
+        <div class="p-label"><span>MARKET SCANNER · <b>what it sees right now</b></span><span id="apScanT">—</span></div>
+        <table class="ap"><thead><tr><th>Market</th><th>Price</th><th>Trend</th><th>Volatility</th><th>Funding/h</th><th>Robot</th></tr></thead><tbody id="apScan"></tbody></table>
+        <div class="sub-h" style="margin-top:22px"><span>OPEN POSITIONS</span><span id="apPosN">0 / 3</span></div>
+        <table class="ap"><thead><tr><th>Market</th><th>Size</th><th>Entry → mark</th><th>Stop</th><th>PnL</th><th>R</th></tr></thead><tbody id="apPos"></tbody></table>
+      </div>
+    </div>
+
+    <div class="panel reveal" style="margin-top:18px">
+      <div class="p-label">
+        <span>EQUITY CURVE · <b id="apCurveT">live paper account</b></span>
+        <span class="seg" id="apView"><button data-v="live" class="on">LIVE</button><button data-v="replay">REPLAY 7D</button></span>
+      </div>
+      <canvas id="apCurve"></canvas>
+      <div class="mstatus" id="apRepTxt">Press “Replay last 7 days” to see how these exact rules would have traded the past week on real candles.</div>
+      <div class="sub-h"><span>CLOSED TRADES</span><span id="apTrN">0</span></div>
+      <table class="ap"><thead><tr><th>Closed</th><th>Market</th><th>Entry → exit</th><th>PnL</th><th>R</th><th>Exit</th></tr></thead><tbody id="apTr"></tbody></table>
+    </div>
+
+    <div class="panel reveal" style="margin-top:18px">
+      <details class="ap-set">
+        <summary><span>ROBOT SETTINGS · <b>its risk rules, your numbers</b></span><span>edit ▾</span></summary>
+        <div class="ap-grid">
+          <div class="field"><label>Paper balance <small>on reset</small></label><div class="inp"><span>$</span><input type="number" id="apBal" value="10000" min="100" step="100"></div></div>
+          <div class="field"><label>Risk per trade</label><div class="inp"><input type="number" id="apRiskIn" value="0.5" min="0.1" max="3" step="0.1"><span>%</span></div></div>
+          <div class="field"><label>Max positions</label><div class="inp"><input type="number" id="apMax" value="3" min="1" max="4" step="1"></div></div>
+          <div class="field"><label>Leverage cap</label><div class="inp"><span>x</span><input type="number" id="apLev" value="5" min="1" max="20" step="1"></div></div>
+          <div class="field"><label>Daily loss stop</label><div class="inp"><input type="number" id="apDayL" value="3" min="0.5" max="20" step="0.5"><span>%</span></div></div>
+          <div class="field"><label>Losses → cooldown</label><div class="inp"><input type="number" id="apStreak" value="3" min="1" max="10" step="1"></div></div>
+        </div>
+        <div class="coins" id="apCoins" style="margin-top:4px"></div>
+      </details>
+      <div class="rules">
+        <div class="rule-c"><b>01 · ENTRY</b>Trades only with the trend (EMA 50 vs EMA 200). Enters when a 15-minute candle closes beyond the last 12 hours' high or low. Skips dead markets, wild markets and expensive funding.</div>
+        <div class="rule-c"><b>02 · SIZE &amp; EXIT</b>Stop at 3 × ATR. Size so a stop-out costs exactly your risk %, fees and slippage included. Half off at 1.5R, stop to breakeven, 30% at 3R, the rest trails.</div>
+        <div class="rule-c"><b>03 · DISCIPLINE</b>Daily loss limit halts trading until tomorrow. A losing streak forces a cooldown. One position per market, never adds to a loser, never moves a stop away.</div>
+      </div>
+      <div class="disc">Paper trading. No real orders are placed. No strategy guarantees profit, and past replays do not predict future results.</div>
+    </div>
+  </section>
+
+  <!-- §2 SIZER -->
+  <section id="s1">
+    <div class="sec-head reveal">
+      <span class="ghost">ΜΕΓΕΘΟΣ</span><div><div class="sec-num">§2 · MANUAL MODE · POSITION SIZER</div><h2>Size the <span class="acc">trade</span>.</h2></div>
+      <p>Pick a market to pull live price, funding and max leverage from Hyperliquid, or type your own numbers. Fees and funding are counted inside your risk, so a stop-out costs exactly what you said.</p>
+    </div>
+
+    <div class="panel reveal market-p">
+      <div class="market">
+        <div class="coins" id="coins">
+          <button class="chip" data-c="BTC">BTC</button><button class="chip" data-c="ETH">ETH</button>
+          <button class="chip" data-c="SOL">SOL</button><button class="chip" data-c="HYPE">HYPE</button>
+          <input class="coin-in" id="coinIn" placeholder="TICKER ↵" maxlength="12">
+        </div>
+        <div class="mstats">
+          <div class="ms"><div class="k">Mark</div><div class="v" id="mPx">—</div></div>
+          <div class="ms"><div class="k">24h</div><div class="v" id="mChg">—</div></div>
+          <div class="ms"><div class="k">Funding / h</div><div class="v" id="mFund">—</div></div>
+          <div class="ms"><div class="k">Funding APR</div><div class="v" id="mApr">—</div></div>
+          <div class="ms"><div class="k">Open interest</div><div class="v" id="mOI">—</div></div>
+          <div class="ms"><div class="k">24h volume</div><div class="v" id="mVol">—</div></div>
+        </div>
+      </div>
+      <div class="mstatus" id="mStatus">No market selected — manual mode.</div>
+    </div>
+
+    <div class="grid2" style="margin-top:18px">
+      <!-- inputs -->
+      <div class="panel reveal">
+        <div class="p-label"><span>INPUTS</span><b>I</b></div>
+        <div class="topline">
+          <div class="seg side" id="sideSeg"><button data-v="1" class="on">LONG</button><button data-v="-1">SHORT</button></div>
+          <div class="seg" id="ordSeg" title="How you enter"><button data-v="taker" class="on">MARKET</button><button data-v="maker">LIMIT</button></div>
+        </div>
+
+        <div class="row">
+          <div class="field"><label>Account balance</label><div class="inp"><span>$</span><input type="number" id="dep" value="1000" min="0"></div></div>
+          <div class="field"><label>Risk per trade <small id="riskUsd"></small></label><div class="inp"><input type="number" id="risk" value="1" step="0.1" min="0.05"><span>%</span></div></div>
+        </div>
+        <input type="range" id="riskR" min="0.25" max="10" step="0.25" value="1" style="margin-top:-8px;margin-bottom:18px">
+
+        <div class="row">
+          <div class="field"><label>Entry <button class="mini" id="markBtn" title="Use live mark price">MARK</button></label><div class="inp"><span>$</span><input type="number" id="entry" value="100" step="any"></div></div>
+          <div class="field"><label>Stop loss <button class="mini" id="atrBtn" title="Stop at 1.5× the average hourly range">ATR STOP</button></label><div class="inp"><span>$</span><input type="number" id="stop" value="96" step="any"></div></div>
+        </div>
+        <div class="field" style="margin-top:-6px"><label><span id="atrInfo" style="color:var(--dim)">ATR stop needs a market selected above.</span></label></div>
+
+        <div class="field">
+          <label>Leverage (isolated) <small id="levMax">max x50</small></label>
+          <div class="row3">
+            <input type="range" id="levR" min="1" max="50" step="1" value="5" style="margin-top:16px">
+            <div class="inp"><span>x</span><input type="number" id="lev" value="5" min="1" max="50" step="1"></div>
+          </div>
+        </div>
+
+        <div class="sub-h"><span>TAKE PROFITS</span><span style="display:flex;gap:6px"><button class="mini" id="rBtn">1R · 2R · 3R</button><button class="mini" id="clrTp">CLEAR</button></span></div>
+        <div class="tp-row"><span class="n">TP1</span><div class="inp"><span>$</span><input type="number" id="tp1" step="any" value="104"></div><div class="inp"><input type="number" id="tp1p" value="50" min="0" max="100"><span>%</span></div></div>
+        <div class="tp-row"><span class="n">TP2</span><div class="inp"><span>$</span><input type="number" id="tp2" step="any" value="108"></div><div class="inp"><input type="number" id="tp2p" value="30" min="0" max="100"><span>%</span></div></div>
+        <div class="tp-row"><span class="n">TP3</span><div class="inp"><span>$</span><input type="number" id="tp3" step="any" value="112"></div><div class="inp"><input type="number" id="tp3p" value="20" min="0" max="100"><span>%</span></div></div>
+        <label class="check"><input type="checkbox" id="beChk" checked> Move stop to breakeven after TP1</label>
+
+        <div class="sub-h"><span>HOLDING COST</span><small style="color:var(--dim)">funding is paid every hour</small></div>
+        <div class="row">
+          <div class="field"><label>Funding rate / hour</label><div class="inp"><input type="number" id="fund" value="0.0013" step="0.0001"><span>%</span></div></div>
+          <div class="field"><label>Expected hold</label><div class="inp"><input type="number" id="hold" value="12" min="0" step="1"><span>hours</span></div></div>
+        </div>
+      </div>
+
+      <!-- answer -->
+      <div class="panel reveal" id="ansPanel">
+        <div class="p-label"><span>ANSWER</span><b>II</b></div>
+        <div class="answer"><span class="tag l" id="sideTag">LONG</span><span id="dirTxt">Open a position of</span></div>
+        <div class="big" id="size">$0</div>
+        <div class="subtxt" id="subTxt"></div>
+
+        <div class="stats">
+          <div class="st"><div class="k">Margin</div><div class="v" id="sMargin">—</div><div class="s" id="sMarginS"></div></div>
+          <div class="st"><div class="k">Leverage</div><div class="v" id="sLev">—</div><div class="s" id="sLevS"></div></div>
+          <div class="st"><div class="k">Liquidation</div><div class="v" id="sLiq">—</div><div class="s" id="sLiqS"></div></div>
+          <div class="st"><div class="k">Breakeven</div><div class="v" id="sBE">—</div><div class="s">after fees</div></div>
+          <div class="st"><div class="k">Fees</div><div class="v" id="sFees">—</div><div class="s">round trip</div></div>
+          <div class="st"><div class="k">Funding</div><div class="v" id="sFund">—</div><div class="s" id="sFundS"></div></div>
+          <div class="st"><div class="k">Net R : R</div><div class="v" id="sRR">—</div><div class="s">all TPs, after costs</div></div>
+          <div class="st"><div class="k">Edge / trade</div><div class="v" id="sEV">—</div><div class="s" id="sEVS"></div></div>
+        </div>
+        <div class="warns" id="warns"></div>
+
+        <div class="lever">
+          <svg viewBox="0 0 440 200" id="lever">
+            <defs><linearGradient id="gb" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="420" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#5f656e"/></linearGradient></defs>
+            <g class="fulcrum" id="fulcrum">
+              <line x1="-40" y1="168" x2="40" y2="168" stroke="#36393f"/>
+              <path d="M0 116 L-18 168 L18 168 Z" fill="none" stroke="#7cc4ff" stroke-width="1.2"/>
+              <circle cx="0" cy="116" r="3" fill="#7cc4ff"/>
+            </g>
+            <g class="beam" id="beam">
+              <line x1="20" y1="116" x2="420" y2="116" stroke="url(#gb)" stroke-width="2.5"/>
+              <line x1="20" y1="116" x2="20" y2="128" stroke="#5a5e66"/>
+              <rect id="wL" x="0" y="128" width="40" height="30" fill="rgba(255,255,255,.06)" stroke="#ececee"/>
+              <text id="tL" x="20" y="100" text-anchor="middle" fill="#ececee" font-family="JetBrains Mono" font-size="11">position</text>
+              <line x1="420" y1="116" x2="420" y2="128" stroke="#5a5e66"/>
+              <rect id="wR" x="410" y="128" width="20" height="14" fill="rgba(255,90,78,.12)" stroke="#ff5a4e"/>
+              <text id="tR" x="420" y="100" text-anchor="middle" fill="#ff5a4e" font-family="JetBrains Mono" font-size="11">risk</text>
+            </g>
+          </svg>
+          <div class="lever-cap"><span>fig. 1 — position × stop = risk</span><span id="balTxt">balanced</span></div>
+        </div>
+
+        <div class="actions">
+          <button class="btn solid sm" id="copyBtn">⧉ Copy trade plan</button>
+          <button class="btn sm" id="resetBtn">↺ Reset</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- §2 LADDER -->
+  <section id="s2">
+    <div class="sec-head reveal">
+      <span class="ghost">ΚΛΙΜΑΞ</span><div><div class="sec-num">§3 · PRICE LADDER &amp; EXITS</div><h2>Every level, to <span class="acc">scale</span>.</h2></div>
+      <p>Liquidation, stop, entry, breakeven and each take profit drawn on one true-to-scale price axis, with the distance from entry. Below it, what every exit pays after fees.</p>
+    </div>
+    <div class="grid2 even">
+      <div class="fig reveal" style="padding:40px 26px 30px">
+        <div class="brk"></div>
+        <div class="fig-top"><span>fig. 2 — <b>the ladder</b></span><span id="ladT">price ↑</span></div>
+        <div class="ladder" id="ladder"><div class="ladder-axis"></div></div>
+        <div class="fig-bot"><span id="ladScale"></span><span>to scale</span></div>
+      </div>
+      <div class="panel reveal">
+        <div class="p-label"><span>EXIT PLAN</span><b>III</b></div>
+        <table>
+          <thead><tr><th>Exit</th><th>Price</th><th>Move</th><th>Close</th><th>P&amp;L</th><th>R</th></tr></thead>
+          <tbody id="tpBody"></tbody>
+        </table>
+        <div class="rr-bars" id="rrBars"></div>
+        <div class="warns" id="exitNotes"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- §3 SESSIONS -->
+  <section id="s3">
+    <div class="sec-head reveal">
+      <span class="ghost">ΩΡΑ</span><div><div class="sec-num">§4 · SESSIONS &amp; FUNDING CLOCK</div><h2>When you trade <span class="acc">matters</span>.</h2></div>
+      <p>Crypto never closes, but liquidity does move with the world. Volume and volatility peak when London and New York overlap; the quiet hours bring thin books and long wicks.</p>
+    </div>
+    <div class="panel reveal">
+      <div class="clock">
+        <div><div class="k">Your time</div><div class="big2" id="clkLocal">--:--:--</div></div>
+        <div><div class="k">UTC</div><div class="big2" style="color:var(--mute)" id="clkUtc">--:--</div></div>
+        <div><div class="k">Next funding payment</div><div class="big2 acc" id="clkFund">--:--</div></div>
+      </div>
+      <div class="ses" id="ses">
+        <div class="ses-row"><span class="nm"></span></div>
+        <div class="ses-row"></div>
+        <div class="ses-row"></div>
+        <div class="now" id="sesNow"></div>
+        <div class="hours" id="sesHours"></div>
+      </div>
+      <div class="ses-info">
+        <div class="si"><b id="siNowH">NOW</b><span id="siNow">—</span></div>
+        <div class="si"><b>NEXT</b><span id="siNext">—</span></div>
+        <div class="si"><b>WHAT IT MEANS FOR YOUR STOP</b><span id="siTip">—</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- §4 FORECAST -->
+  <section id="s4">
+    <div class="sec-head reveal">
+      <span class="ghost">ΜΕΛΛΟΝ</span><div><div class="sec-num">§5 · MONTE CARLO FORECAST</div><h2>The next <span class="acc">100</span> trades.</h2></div>
+      <p>60 possible futures of your account, using the risk, exits and costs above. Set your real win rate and watch the fan tighten or blow apart. Hover the chart for any trade.</p>
+    </div>
+    <div class="panel reveal">
+      <div class="controls">
+        <div class="ctl"><div class="top"><span>Risk per trade</span><b id="simRiskV">1%</b></div><input type="range" id="simRisk" min="0.25" max="10" step="0.25" value="1"></div>
+        <div class="ctl"><div class="top"><span>Win rate</span><b id="wrV">45%</b></div><input type="range" id="wr" min="10" max="90" step="1" value="45"></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:#fff;box-shadow:0 0 8px #7cc4ff"></i>Median</span>
+        <span><i class="band2"></i>Middle 80% of futures</span>
+        <span><i style="background:#5fd49a"></i>Luckiest</span>
+        <span><i style="background:#ff5a4e"></i>Unluckiest</span>
+        <span><i style="background:repeating-linear-gradient(90deg,#8b8f97 0 4px,transparent 4px 8px)"></i>Start balance</span>
+      </div>
+      <div class="chart"><canvas id="cv"></canvas><div class="tip" id="tip"></div></div>
+      <div class="kpis">
+        <div class="kpi"><div class="k">Median</div><div class="v" id="kMed">—</div><div class="s" id="kMedS"></div></div>
+        <div class="kpi"><div class="k">Luckiest</div><div class="v" id="kBest" style="color:var(--green)">—</div><div class="s">best of 60</div></div>
+        <div class="kpi"><div class="k">Unluckiest</div><div class="v" id="kWorst" style="color:var(--red)">—</div><div class="s">worst of 60</div></div>
+        <div class="kpi"><div class="k">Profit chance</div><div class="v" id="kUp">—</div><div class="s">end above start</div></div>
+        <div class="kpi"><div class="k">Typical drawdown</div><div class="v" id="kDD">—</div><div class="s">median max drop</div></div>
+        <div class="kpi"><div class="k">Losing streak</div><div class="v" id="kStreak">—</div><div class="s">typical worst run</div></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+        <div class="verdict" id="verdict"></div>
+        <button class="btn sm" id="reroll">↻ Roll 60 new futures</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div>ZEUS · v0.3 · Paper trading. Math, not financial advice.<br>Liquidation uses Hyperliquid's isolated-margin formula with maintenance = half the initial margin at max leverage; tiered markets may differ.</div>
+    <div style="text-align:right">Fees: 0.045% taker · 0.015% maker (base tier)<br>ΜΕΤΡΟΝ ΑΡΙΣΤΟΝ — measure is best</div>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+<div id="progress"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const S = { seed: 7, side: 1, ord: "taker", coin: null, assets: {}, maxLev: 50 };
+const FEE = { taker: 0.00045, maker: 0.00015 };
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const money = (v, sign) => {
+  const a = Math.abs(v), d = a >= 100 ? 0 : a >= 1 ? 2 : 4;
+  const s = a.toLocaleString("en-US", {minimumFractionDigits:d, maximumFractionDigits:d});
+  return (v < 0 ? "−$" : (sign && v > 0 ? "+$" : "$")) + s;
+};
+const price = v => {
+  if (!isFinite(v)) return "—";
+  const a = Math.abs(v), d = a >= 1000 ? 1 : a >= 10 ? 2 : a >= 1 ? 4 : 6;
+  return "$" + v.toLocaleString("en-US", {minimumFractionDigits:d, maximumFractionDigits:d});
+};
+const big = v => v >= 1e9 ? "$" + (v/1e9).toFixed(2) + "B" : v >= 1e6 ? "$" + (v/1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + (v/1e3).toFixed(1) + "K" : "$" + v.toFixed(0);
+const pctS = (v, d = 2) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v * 100).toFixed(d) + "%";
+const num = id => parseFloat($(id).value);
+const val = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : null; };
+const toast = msg => { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2200); };
+function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ============ persistence ============ */
+const KEYS = ["dep","risk","entry","stop","lev","tp1","tp1p","tp2","tp2p","tp3","tp3p","fund","hold","wr"];
+function save(){ try { const o = {side:S.side, ord:S.ord, be:$("beChk").checked}; KEYS.forEach(k => o[k] = $(k).value); localStorage.setItem("archimedes.v2", JSON.stringify(o)); } catch(e){} }
+function load(){
+  try {
+    const o = JSON.parse(localStorage.getItem("archimedes.v2") || "null"); if (!o) return;
+    KEYS.forEach(k => { if (o[k] !== undefined) $(k).value = o[k]; });
+    if (o.side) S.side = +o.side; if (o.ord) S.ord = o.ord; $("beChk").checked = o.be !== false;
+  } catch(e){}
+}
+
+/* ============ the model ============ */
+function model(){
+  const dep = val("dep"), r = val("risk"), e = val("entry"), s = val("stop");
+  const lev = Math.max(1, Math.min(S.maxLev, val("lev") || 1));
+  const side = S.side;
+  if (!(dep > 0) || !(r > 0) || !(e > 0) || !(s > 0)) return {err: "Fill in balance, risk, entry and stop."};
+  if (side * (e - s) <= 0) return {err: side > 0 ? "For a long, the stop must be below entry." : "For a short, the stop must be above entry."};
+
+  const fIn = FEE[S.ord], fStop = FEE.taker, fTp = FEE.maker;
+  const fundH = (val("fund") || 0) / 100, hold = Math.max(0, val("hold") || 0);
+  const fundFrac = side * fundH * hold;                // + = you pay, − = you earn
+  const dist = Math.abs(e - s) / e;
+  const riskUsd = dep * r / 100;
+  const lossFrac = dist + fIn + fStop * (s / e) + Math.max(0, fundFrac);
+  const N = riskUsd / lossFrac;                         // fee-aware notional
+  const Nnaive = riskUsd / dist;
+  const qty = N / e, margin = N / lev, effLev = N / dep;
+  const l = 1 / (2 * S.maxLev);                         // maintenance margin rate
+  const liq = e - side * e * (1 / lev - l) / (1 - l * side);
+  const liqBeforeStop = side > 0 ? liq >= s : liq <= s;
+  const be = e * (1 + side * (fIn + FEE.taker));
+  const minLev = Math.ceil(N / dep * 100) / 100;
+
+  // take profits
+  let tps = [1,2,3].map(i => ({i, p: val("tp"+i), pc: Math.max(0, val("tp"+i+"p") || 0)}))
+    .filter(t => t.p && side * (t.p - e) > 0 && t.pc > 0)
+    .sort((a,b) => side * (a.p - b.p));
+  let tot = tps.reduce((a,t) => a + t.pc, 0), pcNote = null;
+  if (tps.length && Math.abs(tot - 100) > 0.01) {
+    pcNote = tot > 100 ? `Close sizes add up to ${tot}%, scaled down to 100%.` : `Close sizes add up to ${tot}%; the last TP closes the remaining ${+(100 - tot + tps[tps.length-1].pc).toFixed(1)}%.`;
+    if (tot > 100) tps.forEach(t => t.pc = t.pc * 100 / tot);
+    else tps[tps.length-1].pc += 100 - tot;
+  }
+  const entryFee = N * fIn, stopFee = qty * s * fStop, fundUsd = N * fundFrac;
+  tps.forEach(t => {
+    const q = qty * t.pc / 100;
+    t.move = (t.p - e) / e;
+    t.gross = q * Math.abs(t.p - e);
+    t.fee = q * t.p * fTp + entryFee * t.pc / 100;
+    t.net = t.gross - t.fee - fundUsd * t.pc / 100;
+    t.R = t.net / riskUsd;
+  });
+  const netWin = tps.reduce((a,t) => a + t.net, 0);
+  const feesWin = tps.reduce((a,t) => a + t.fee, 0);
+  const rr = tps.length ? netWin / riskUsd : null;
+  const tp1Then = tps.length ? tps[0].net - (qty * (1 - tps[0].pc/100)) * e * (FEE.taker * 2) * 0.5 : null;  // TP1 hit, rest stopped at BE (exit fee only)
+  return { dep, r, e, s, side, lev, dist, riskUsd, N, Nnaive, qty, margin, effLev, liq, liqBeforeStop, be, minLev,
+           fIn, fundFrac, fundUsd, entryFee, stopFee, tps, netWin, feesWin, rr, pcNote, tp1Then, hold };
+}
+
+/* ============ render: sizer ============ */
+function setSeg(id, v){ document.querySelectorAll("#"+id+" button").forEach(b => b.classList.toggle("on", b.dataset.v == v)); }
+function calc(){
+  setSeg("sideSeg", S.side); setSeg("ordSeg", S.ord);
+  const m = model();
+  const W = $("warns"); W.innerHTML = "";
+  const warn = (cls, t) => W.insertAdjacentHTML("beforeend", `<div class="warn ${cls}">${t}</div>`);
+  $("sideTag").textContent = S.side > 0 ? "LONG" : "SHORT"; $("sideTag").className = "tag " + (S.side > 0 ? "l" : "s");
+  $("dirTxt").textContent = (S.coin ? S.coin + " · " : "") + "open a position of";
+  if (m.err){ $("size").textContent = "—"; $("subTxt").textContent = m.err; warn("r", m.err); S.m = null; drawLadder(null); exitPlan(null); return; }
+  S.m = m;
+  $("riskUsd").textContent = "= " + money(m.riskUsd);
+  tween($("size"), m.N);
+  $("subTxt").innerHTML = `That's <b>${m.qty.toLocaleString("en-US",{maximumFractionDigits: m.qty < 1 ? 6 : 4})} ${S.coin || "coins"}</b>. ` +
+    `A stop-out costs <b>${money(m.riskUsd)}</b> (${m.r}% of your account) <i style="font-style:normal;color:var(--dim)">including fees${m.fundFrac > 0 ? " and funding" : ""}</i>. ` +
+    `Ignoring costs you'd have sized ${money(m.Nnaive)}, ${pctS(m.Nnaive / m.N - 1, 1)} too big.`;
+
+  $("sMargin").textContent = money(m.margin); $("sMarginS").textContent = Math.round(m.margin / m.dep * 100) + "% of balance";
+  $("sLev").textContent = "x" + m.lev; $("sLevS").textContent = "effective x" + m.effLev.toFixed(2);
+  $("sLiq").textContent = price(m.liq); $("sLiq").style.color = m.liqBeforeStop ? "var(--red)" : "";
+  $("sLiqS").textContent = pctS((m.liq - m.e) / m.e, 1) + " from entry";
+  $("sBE").textContent = price(m.be);
+  $("sFees").textContent = money(m.entryFee + (m.tps.length ? (m.feesWin - m.entryFee) : m.N * FEE.taker));
+  $("sFund").textContent = m.fundUsd ? (m.fundUsd > 0 ? "−" : "+") + money(Math.abs(m.fundUsd)).replace("$","$") : "$0";
+  $("sFund").style.color = m.fundUsd > 0 ? "var(--red)" : m.fundUsd < 0 ? "var(--green)" : "";
+  $("sFundS").textContent = m.fundUsd > 0 ? `you pay over ${m.hold}h` : m.fundUsd < 0 ? `you earn over ${m.hold}h` : "no funding";
+  $("sRR").textContent = m.rr ? "1 : " + m.rr.toFixed(2) : "—";
+  const w = num("wr") / 100;
+  if (m.rr){
+    const ev = w * m.netWin - (1 - w) * m.riskUsd;
+    $("sEV").textContent = money(ev, true); $("sEV").style.color = ev >= 0 ? "var(--green)" : "var(--red)";
+    $("sEVS").textContent = `at ${Math.round(w*100)}% win rate`;
+  } else { $("sEV").textContent = "—"; $("sEV").style.color = ""; $("sEVS").textContent = "add a take profit"; }
+
+  const bad = m.liqBeforeStop || m.r > 5 || m.margin > m.dep;
+  $("size").classList.toggle("bad", bad);
+  if (m.liqBeforeStop) warn("r", `Liquidation at ${price(m.liq)} comes before your stop. Lower leverage to at most x${Math.max(1, Math.floor(1 / (m.dist + 1/(2*S.maxLev)) * 0.9))} or tighten the stop.`);
+  if (m.margin > m.dep) warn("r", `Not enough margin: this position needs ${money(m.margin)} at x${m.lev}. Use at least x${Math.ceil(m.minLev)}.`);
+  if (m.r > 5) warn("r", `${m.r}% risk per trade: 10 losses in a row would cut ~${Math.round((1-Math.pow(1-m.r/100,10))*100)}% of your account. Professionals risk 0.5–2%.`);
+  else if (m.r > 2) warn("a", `${m.r}% risk is aggressive. A normal losing streak of 6–8 trades would draw you down ~${Math.round((1-Math.pow(1-m.r/100,7))*100)}%.`);
+  if (m.rr !== null && m.rr < 1) warn("a", `Net reward is smaller than the risk (1:${m.rr.toFixed(2)}). You need a win rate above ${Math.round(100/(1+m.rr))}% just to break even.`);
+  const liqGap = Math.abs(m.liq - m.s) / m.e;
+  if (!m.liqBeforeStop && liqGap < m.dist * 0.5) warn("a", `Liquidation is only ${(liqGap*100).toFixed(2)}% past your stop. A fast wick or slippage could reach it.`);
+  if (m.fundFrac * 100 > m.dist * 25) warn("a", `Funding over ${m.hold}h eats ${(m.fundFrac*100).toFixed(3)}% of price, a real slice of your ${(m.dist*100).toFixed(2)}% stop.`);
+  if (!W.children.length) warn("ok", m.rr ? `Clean setup. Break-even win rate after costs is ${Math.round(100/(1+m.rr))}%.` : "Clean setup. Add take profits to see your edge.");
+
+  drawLever(m); drawLadder(m); exitPlan(m); save();
+}
+
+const tw = new WeakMap();
+function tween(el, to){
+  const from = tw.get(el) ?? 0; tw.set(el, to);
+  const t0 = performance.now(), D = 550; cancelAnimationFrame(el._raf);
+  const step = now => { const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = money(from + (to - from) * e); if (k < 1) el._raf = requestAnimationFrame(step); };
+  el._raf = requestAnimationFrame(step);
+}
+
+function drawLever(m){
+  const t = 0.08 + 0.42 * Math.sqrt(Math.min(1, m.dist / 0.15)), fx = 20 + 400 * t;
+  $("fulcrum").style.transform = `translateX(${fx}px)`;
+  const ang = Math.min(9, Math.max(0, m.r - 2) * 1.2 + (m.liqBeforeStop ? 4 : 0));
+  const beam = $("beam"); beam.style.transformOrigin = `${fx}px 116px`; beam.style.transform = `rotate(${ang}deg)`;
+  const wl = 26 + Math.min(44, Math.log10(1 + m.N / Math.max(1, m.riskUsd)) * 26);
+  const L = $("wL"); L.setAttribute("width", wl); L.setAttribute("height", wl*.75); L.setAttribute("x", 20 - wl/2);
+  const wr = 14 + Math.min(16, m.r * 1.6);
+  const R = $("wR"); R.setAttribute("width", wr); R.setAttribute("height", wr*.75); R.setAttribute("x", 420 - wr/2);
+  $("tL").textContent = money(m.N); $("tR").textContent = money(m.riskUsd);
+  const ok = ang === 0;
+  $("balTxt").textContent = ok ? "⚖ balanced" : m.liqBeforeStop ? "⚠ the lever breaks" : "⚠ risk outweighs";
+  $("balTxt").style.color = ok ? "var(--green)" : "var(--red)";
+}
+
+/* ============ §2 ladder + exit plan ============ */
+function drawLadder(m){
+  const box = $("ladder");
+  box.querySelectorAll(".lv,.lz").forEach(n => n.remove());
+  if (!m) { $("ladScale").textContent = ""; return; }
+  const items = [
+    {k:"Entry", p:m.e, col:"#ffffff", sub: S.ord === "maker" ? "limit" : "market"},
+    {k:"Breakeven", p:m.be, col:"#8b8f97", d:true, sub:"after fees"},
+    {k:"Stop", p:m.s, col:"#ff5a4e", sub: money(-m.riskUsd)},
+    ...m.tps.map((t, i) => ({k:"TP" + (i+1), p:t.p, col:"#5fd49a", sub: Math.round(t.pc) + "% · " + money(t.net, true)})),
+  ];
+  const core = items.map(i => i.p);
+  let lo = Math.min(...core), hi = Math.max(...core);
+  const span = hi - lo; let liqOff = false;
+  const liqIt = {k:"Liquidation", p:m.liq, col:"#ff5a4e", d:true, sub:"isolated"};
+  if (Math.abs(m.liq - m.e) <= span * 2.2 + Math.abs(m.e - m.s) * 1.5) { lo = Math.min(lo, m.liq); hi = Math.max(hi, m.liq); }
+  else liqOff = true;
+  const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+  const H = box.clientHeight || 460;
+  const Y = p => H * (1 - (p - lo) / (hi - lo));
+  const all = [...items, liqIt].map(it => ({...it, y: liqOff && it === liqIt ? (m.side > 0 ? H : 0) : Y(it.p)}));
+  if (liqOff) all[all.length-1].sub = "off scale " + (m.side > 0 ? "↓" : "↑");
+  // zones
+  const zone = (a, b, cls) => { const y1 = Math.min(Y(a), Y(b)), y2 = Math.max(Y(a), Y(b)); box.insertAdjacentHTML("afterbegin", `<div class="lz ${cls}" style="top:${y1}px;height:${y2-y1}px"></div>`); };
+  zone(m.e, m.s, "risk");
+  if (m.tps.length) zone(m.e, m.tps[m.tps.length-1].p, "rew");
+  // labels without collisions
+  const sorted = [...all].sort((a,b) => a.y - b.y);
+  sorted.forEach((it, i) => { it.ly = it.y; if (i && it.ly - sorted[i-1].ly < 32) it.ly = sorted[i-1].ly + 32; });
+  const over = sorted.length ? sorted[sorted.length-1].ly - H : 0;
+  if (over > 0) sorted.forEach(it => it.ly -= over);
+  sorted.forEach(it => {
+    const dv = (it.p - m.e) / m.e;
+    box.insertAdjacentHTML("beforeend",
+      `<div class="lv" style="top:${it.y}px">
+        <div class="ln ${it.d ? "d" : ""}" style="border-color:${it.col}55"></div>
+        <div class="dot" style="background:${it.col};box-shadow:0 0 12px ${it.col}"></div>
+        <div class="lbl" style="top:${it.ly - it.y}px;color:${it.col}">${it.k}<small>${it.sub || ""}</small></div>
+        <div class="val" style="top:${it.ly - it.y}px">${price(it.p)}<small>${it.k === "Entry" ? "—" : pctS(dv)}</small></div>
+      </div>`);
+  });
+  $("ladScale").textContent = `range ${price(lo)} – ${price(hi)}`;
+}
+
+function exitPlan(m){
+  const tb = $("tpBody"), bars = $("rrBars"), notes = $("exitNotes");
+  tb.innerHTML = ""; bars.innerHTML = ""; notes.innerHTML = "";
+  if (!m) return;
+  const row = (a, p, mv, c, pl, r, col) => tb.insertAdjacentHTML("beforeend",
+    `<tr><td style="color:${col || "inherit"}">${a}</td><td>${p}</td><td>${mv}</td><td>${c}</td><td style="color:${pl.startsWith("−") ? "var(--red)" : "var(--green)"}">${pl}</td><td>${r}</td></tr>`);
+  row("Stop", price(m.s), pctS((m.s - m.e)/m.e), "100%", money(-m.riskUsd), "−1.00", "var(--red)");
+  m.tps.forEach((t, i) => row("TP" + (i+1), price(t.p), pctS(t.move), Math.round(t.pc) + "%", money(t.net, true), t.R.toFixed(2), "var(--green)"));
+  if (m.tps.length) tb.insertAdjacentHTML("beforeend", `<tr class="tot"><td>All TPs hit</td><td></td><td></td><td>100%</td><td style="color:var(--green)">${money(m.netWin, true)}</td><td>${m.rr.toFixed(2)}</td></tr>`);
+  const mx = Math.max(m.riskUsd, m.netWin || 0);
+  const bar = (l, v, col) => bars.insertAdjacentHTML("beforeend", `<div class="bar"><span>${l}</span><div class="tr"><i style="width:${v / mx * 100}%;background:${col};box-shadow:0 0 12px ${col}"></i></div><span class="n">${money(v)}</span></div>`);
+  bar("Risk", m.riskUsd, "#ff5a4e");
+  if (m.tps.length) { bar("Reward", m.netWin, "#5fd49a"); bar("Costs", m.feesWin + Math.max(0, m.fundUsd), "#8b8f97"); }
+  const note = (c, t) => notes.insertAdjacentHTML("beforeend", `<div class="warn ${c}">${t}</div>`);
+  if (!m.tps.length) note("a", "No valid take profits. They must sit above entry for a long, below for a short.");
+  if (m.pcNote) note("a", m.pcNote);
+  if (m.tps.length && $("beChk").checked) {
+    const rest = m.tps[0].net - m.qty * (1 - m.tps[0].pc / 100) * m.e * FEE.taker;
+    note("ok", `Once TP1 fills and the stop moves to breakeven, the worst case for this trade is <b>${money(rest, true)}</b>. The trade becomes free.`);
+  }
+}
+
+/* ============ inputs wiring ============ */
+function setRisk(v, from){
+  v = Math.max(0.05, Math.min(100, v || 0));
+  if (from !== "risk") $("risk").value = +v.toFixed(2);
+  if (from !== "riskR") $("riskR").value = v;
+  if (from !== "simRisk") $("simRisk").value = v;
+  calc(); sim();
+}
+$("risk").addEventListener("input", e => setRisk(parseFloat(e.target.value), "risk"));
+$("riskR").addEventListener("input", e => setRisk(parseFloat(e.target.value), "riskR"));
+$("simRisk").addEventListener("input", e => setRisk(parseFloat(e.target.value), "simRisk"));
+const setLev = (v, from) => { v = Math.round(Math.max(1, Math.min(S.maxLev, v || 1))); if (from !== "lev") $("lev").value = v; if (from !== "levR") $("levR").value = v; calc(); sim(); };
+$("lev").addEventListener("change", e => setLev(+e.target.value, "x"));
+$("lev").addEventListener("input", e => { if (+e.target.value >= 1) setLev(+e.target.value, "lev"); });
+$("levR").addEventListener("input", e => setLev(+e.target.value, "levR"));
+["dep","entry","stop","tp1","tp1p","tp2","tp2p","tp3","tp3p","fund","hold"].forEach(id => $(id).addEventListener("input", () => { calc(); sim(); }));
+$("beChk").addEventListener("change", () => { calc(); });
+$("wr").addEventListener("input", () => { calc(); sim(); });
+document.querySelectorAll("#sideSeg button").forEach(b => b.addEventListener("click", () => {
+  if (S.side === +b.dataset.v) return;
+  S.side = +b.dataset.v;
+  // mirror stop and TPs around entry so the switch is instant
+  const e = val("entry");
+  if (e) ["stop","tp1","tp2","tp3"].forEach(id => { const v = val(id); if (v) $(id).value = +(2*e - v).toPrecision(7); });
+  calc(); sim(true);
+}));
+document.querySelectorAll("#ordSeg button").forEach(b => b.addEventListener("click", () => { S.ord = b.dataset.v; calc(); sim(); }));
+$("rBtn").addEventListener("click", () => {
+  const e = val("entry"), s = val("stop"); if (!e || !s) return;
+  const d = Math.abs(e - s) * S.side;
+  [1,2,3].forEach(i => $("tp"+i).value = +(e + d * i).toPrecision(7));
+  $("tp1p").value = 50; $("tp2p").value = 30; $("tp3p").value = 20; calc(); sim(); toast("Take profits set at 1R, 2R, 3R");
+});
+$("clrTp").addEventListener("click", () => { [1,2,3].forEach(i => { $("tp"+i).value = ""; }); calc(); sim(); });
+$("resetBtn").addEventListener("click", () => { localStorage.removeItem("archimedes.v2"); location.reload(); });
+$("copyBtn").addEventListener("click", async () => {
+  const m = S.m; if (!m) return;
+  const L = [];
+  L.push(`ZEUS · ${m.side > 0 ? "LONG" : "SHORT"}${S.coin ? " " + S.coin : ""}`);
+  L.push(`Entry ${price(m.e)} (${S.ord === "maker" ? "limit" : "market"}) · Stop ${price(m.s)} (${pctS((m.s-m.e)/m.e)})`);
+  L.push(`Size ${money(m.N)} = ${m.qty.toPrecision(6)} ${S.coin || "coins"} · Margin ${money(m.margin)} @ x${m.lev} isolated`);
+  L.push(`Risk ${money(m.riskUsd)} (${m.r}%) incl. fees · Liq ${price(m.liq)} · BE ${price(m.be)}`);
+  m.tps.forEach((t, i) => L.push(`TP${i+1} ${price(t.p)} close ${Math.round(t.pc)}% → ${money(t.net, true)} (${t.R.toFixed(2)}R)`));
+  if (m.rr) L.push(`Net R:R 1:${m.rr.toFixed(2)}${$("beChk").checked ? " · stop → BE after TP1" : ""}`);
+  const txt = L.join("\n");
+  try { await navigator.clipboard.writeText(txt); toast("Trade plan copied"); }
+  catch(e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast("Trade plan copied"); }
+});
+
+/* ============ Hyperliquid market data ============ */
+const API = "https://api.hyperliquid.xyz/info";
+const post = body => fetch(API, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+async function refreshMarket(){
+  try {
+    const [meta, ctxs] = await post({type: "metaAndAssetCtxs"});
+    meta.universe.forEach((u, i) => {
+      const c = ctxs[i]; if (!c || u.isDelisted) return;
+      S.assets[u.name] = { maxLev: u.maxLeverage, mark: +c.markPx, prev: +c.prevDayPx, funding: +c.funding, oi: +c.openInterest * +c.markPx, vol: +c.dayNtlVlm };
+    });
+    buildTicker(); if (S.coin) showMarket(S.coin, false);
+  } catch(e) {
+    $("tkTrack").innerHTML = "<span>Hyperliquid unreachable — offline mode, enter numbers manually.</span>";
+  }
+}
+function buildTicker(){
+  const top = Object.entries(S.assets).sort((a,b) => b[1].vol - a[1].vol).slice(0, 16);
+  const html = top.map(([n, a]) => { const ch = a.prev ? a.mark / a.prev - 1 : 0;
+    return `<span><b>${n}</b> ${price(a.mark)} <span class="${ch >= 0 ? "up" : "dn"}">${pctS(ch)}</span> · f ${(a.funding*100).toFixed(4)}%</span>`; }).join("");
+  $("tkTrack").innerHTML = html + html;
+}
+function showMarket(coin, fill){
+  const a = S.assets[coin];
+  if (!a) { $("mStatus").textContent = `No market "${coin}" on Hyperliquid.`; return false; }
+  S.coin = coin; S.maxLev = a.maxLev;
+  document.querySelectorAll("#coins .chip").forEach(c => c.classList.toggle("on", c.dataset.c === coin));
+  const ch = a.prev ? a.mark / a.prev - 1 : 0;
+  $("mPx").textContent = price(a.mark);
+  $("mChg").textContent = pctS(ch); $("mChg").style.color = ch >= 0 ? "var(--green)" : "var(--red)";
+  $("mFund").textContent = (a.funding * 100).toFixed(4) + "%"; $("mFund").style.color = a.funding >= 0 ? "" : "var(--green)";
+  $("mApr").textContent = pctS(a.funding * 24 * 365, 1);
+  $("mOI").textContent = big(a.oi); $("mVol").textContent = big(a.vol);
+  $("levMax").textContent = "max x" + a.maxLev; $("levR").max = a.maxLev; $("lev").max = a.maxLev;
+  if (val("lev") > a.maxLev) { $("lev").value = a.maxLev; $("levR").value = a.maxLev; }
+  $("mStatus").textContent = `${coin}-PERP · max leverage x${a.maxLev} · maintenance margin ${(100/(2*a.maxLev)).toFixed(2)}% · updated ${new Date().toLocaleTimeString()}`;
+  if (fill) {
+    const p = a.mark, e0 = val("entry"), s0 = val("stop");
+    const d = e0 && s0 ? Math.abs(e0 - s0) / e0 : 0.02;
+    $("entry").value = +p.toPrecision(6);
+    $("stop").value = +(p * (1 - S.side * Math.min(d, 0.2))).toPrecision(6);
+    $("fund").value = +(a.funding * 100).toPrecision(3);
+    const dd = Math.abs(p - val("stop")) * S.side;
+    [1,2,3].forEach(i => $("tp"+i).value = +(p + dd * i * 1.0).toPrecision(6));
+    calc(); sim(true);
+    $("atrInfo").textContent = "Tap ATR STOP for a volatility-based stop.";
+  }
+  return true;
+}
+document.querySelectorAll("#coins .chip").forEach(b => b.addEventListener("click", async () => {
+  if (!Object.keys(S.assets).length) { $("mStatus").textContent = "Loading Hyperliquid…"; await refreshMarket(); }
+  showMarket(b.dataset.c, true);
+}));
+$("coinIn").addEventListener("keydown", async e => {
+  if (e.key !== "Enter") return;
+  const c = e.target.value.trim().toUpperCase(); if (!c) return;
+  if (!Object.keys(S.assets).length) await refreshMarket();
+  if (showMarket(c, true)) e.target.value = "";
+});
+$("markBtn").addEventListener("click", () => {
+  const a = S.coin && S.assets[S.coin]; if (!a) return toast("Pick a market first");
+  $("entry").value = +a.mark.toPrecision(6); calc(); sim(); toast("Entry set to mark " + price(a.mark));
+});
+$("atrBtn").addEventListener("click", async () => {
+  if (!S.coin) return toast("Pick a market first");
+  $("atrInfo").textContent = "Reading 48 hourly candles…";
+  try {
+    const now = Date.now();
+    const cs = await post({type: "candleSnapshot", req: {coin: S.coin, interval: "1h", startTime: now - 49*3600e3, endTime: now}});
+    const bars = cs.map(c => ({h:+c.h, l:+c.l, c:+c.c}));
+    const trs = bars.slice(1).map((b, i) => Math.max(b.h - b.l, Math.abs(b.h - bars[i].c), Math.abs(b.l - bars[i].c)));
+    const last = trs.slice(-14), atr = last.reduce((a,b) => a + b, 0) / last.length;
+    const e = val("entry"); const s = e - S.side * atr * 1.5;
+    $("stop").value = +s.toPrecision(6);
+    $("atrInfo").innerHTML = `ATR(14, 1h) = <b style="color:var(--text)">${price(atr)}</b> (${(atr/e*100).toFixed(2)}%). Stop placed 1.5 × ATR away, outside normal noise.`;
+    calc(); sim(true);
+  } catch(err) { $("atrInfo").textContent = "Couldn't load candles. Set the stop manually."; }
+});
+
+/* ============ §3 sessions & funding clock ============ */
+const SES = [{n:"Asia · Tokyo", a:0, b:9, col:"#b48cff"}, {n:"Europe · London", a:7, b:16, col:"#7cc4ff"}, {n:"Americas · New York", a:13, b:22, col:"#5fd49a"}];
+(() => {
+  const rows = document.querySelectorAll("#ses .ses-row");
+  SES.forEach((s, i) => {
+    rows[i].innerHTML = `<div class="band" id="band${i}" style="left:${s.a/24*100}%;width:${(s.b-s.a)/24*100}%;color:${s.col};border-color:${s.col}66;background:${s.col}12">${s.n} · ${String(s.a).padStart(2,"0")}–${s.b}h UTC</div>`;
+  });
+  $("sesHours").innerHTML = [0,3,6,9,12,15,18,21,24].map(h => `<span style="left:${h/24*100}%">${String(h).padStart(2,"0")}</span>`).join("");
+})();
+const two = n => String(n).padStart(2, "0");
+const fmtDur = mins => mins >= 60 ? `${Math.floor(mins/60)}h ${two(Math.round(mins%60))}m` : `${Math.round(mins)}m`;
+function tickClock(){
+  const d = new Date(), uh = d.getUTCHours() + d.getUTCMinutes()/60 + d.getUTCSeconds()/3600;
+  $("clkLocal").textContent = `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+  $("clkUtc").textContent = `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+  const left = 3600 - (d.getUTCMinutes()*60 + d.getUTCSeconds());
+  $("clkFund").textContent = `${Math.floor(left/60)}m ${two(left%60)}s`;
+  $("sesNow").style.left = (uh / 24 * 100) + "%";
+  const on = SES.map((s, i) => { const a = uh >= s.a && uh < s.b; $("band"+i).classList.toggle("on", a); return a; });
+  const names = SES.filter((_, i) => on[i]).map(s => s.n.split(" · ")[1]);
+  let now, tip;
+  if (on[1] && on[2]) { now = "London × New York overlap. Peak volume and the sharpest moves of the day."; tip = "Expect fast spikes. Give the stop room (ATR stop) or size down; slippage on market stops is highest now."; }
+  else if (on[0] && on[1]) { now = "Tokyo × London handover. Europe wakes up and often breaks the Asian range."; tip = "Fake breakouts of the Asian range are common. Don't park the stop right at the range edge."; }
+  else if (names.length) { now = names.join(" + ") + " session is open."; tip = on[0] ? "Usually calmer, ranging price. Tighter stops work better, breakouts tend to fail." : "Normal liquidity. Standard ATR stops are fine."; }
+  else { now = "Quiet hours between New York close and Tokyo open. Thin order books."; tip = "Low liquidity means long wicks. Avoid tight stops and big market orders."; }
+  $("siNow").textContent = now; $("siTip").textContent = tip;
+  // next session open
+  let best = null;
+  SES.forEach(s => { let dt = s.a - uh; if (dt <= 0) dt += 24; if (!best || dt < best.dt) best = {s, dt}; });
+  $("siNext").textContent = `${best.s.n.split(" · ")[1]} opens in ${fmtDur(best.dt * 60)}. Funding is paid at the top of every hour (${S.coin ? S.coin + " " + (S.assets[S.coin]?.funding*100).toFixed(4) + "%/h" : "pick a market for its rate"}).`;
+}
+tickClock(); setInterval(tickClock, 1000);
+
+/* ============ §4 Monte Carlo ============ */
+let revealStart = 0, hoverK = null;
+const pct = (a, q) => a[Math.min(a.length - 1, Math.max(0, Math.round(q * (a.length - 1))))];
+function sim(reveal){
+  const m = S.m;
+  const r = num("risk") / 100, w = num("wr") / 100;
+  $("simRiskV").textContent = (+num("risk").toFixed(2)) + "%";
+  $("wrV").textContent = Math.round(w*100) + "%";
+  const RR = m && m.rr ? m.rr : 2, dep = m ? m.dep : 1000;
+  const N = 60, T = 100, rand = rng(S.seed);
+  const paths = [], dds = [], streaks = [];
+  for (let i = 0; i < N; i++){
+    let eq = 1, peak = 1, maxdd = 0, run = 0, maxrun = 0; const p = [1];
+    for (let k = 0; k < T; k++){
+      const win = rand() < w;
+      eq *= win ? 1 + r * RR : 1 - r;
+      if (eq < 1e-4) eq = 1e-4;
+      run = win ? 0 : run + 1; maxrun = Math.max(maxrun, run);
+      peak = Math.max(peak, eq); maxdd = Math.max(maxdd, 1 - eq / peak);
+      p.push(eq);
+    }
+    paths.push(p); dds.push(maxdd); streaks.push(maxrun);
+  }
+  const bands = {p10:[], p50:[], p90:[], p25:[], p75:[]}, upK = [];
+  for (let k = 0; k <= T; k++){
+    const col = paths.map(p => p[k]).sort((a,b)=>a-b);
+    bands.p10.push(pct(col,.1)); bands.p25.push(pct(col,.25)); bands.p50.push(pct(col,.5)); bands.p75.push(pct(col,.75)); bands.p90.push(pct(col,.9));
+    upK.push(col.filter(v => v > 1).length / N);
+  }
+  let best = 0, worst = 0;
+  paths.forEach((p, i) => { if (p[T] > paths[best][T]) best = i; if (p[T] < paths[worst][T]) worst = i; });
+  S.draw = { paths, T, dep, bands, upK, best, worst };
+  if (reveal) revealStart = performance.now();
+  render();
+  const med = bands.p50[T], dd50 = dds.filter(d => d >= .5).length / N;
+  $("kMed").textContent = money(dep*med); $("kMed").style.color = med >= 1 ? "var(--text)" : "var(--red)";
+  $("kMedS").textContent = pctS(med - 1, 0);
+  $("kBest").textContent = money(dep*paths[best][T]); $("kWorst").textContent = money(dep*paths[worst][T]);
+  $("kUp").textContent = Math.round(upK[T]*100) + "%";
+  $("kDD").textContent = "−" + Math.round(pct([...dds].sort((a,b)=>a-b), .5) * 100) + "%";
+  $("kStreak").textContent = pct([...streaks].sort((a,b)=>a-b), .5) + " losses";
+  const kelly = w - (1 - w) / RR;
+  let v = `Typical result <span class="${med >= 1 ? "g" : "r"}">${money(dep*med)}</span> from ${money(dep)} at 1:${RR.toFixed(2)} net. `;
+  v += `<span class="${dd50 ? "r" : "g"}">${Math.round(dd50*100)}%</span> of futures lose half the account at some point.`;
+  if (kelly <= 0) v += ` <span class="r">No edge: at ${Math.round(w*100)}% wins this setup loses money long-term.</span>`;
+  else if (r > kelly) v += ` <span class="r">Risk is above the Kelly limit (${(kelly*100).toFixed(1)}%). That road leads to zero.</span>`;
+  else v += ` <span class="y">Kelly limit for this edge: ${(kelly*100).toFixed(1)}% risk. Half of that is the pro's choice.</span>`;
+  $("verdict").innerHTML = v;
+}
+function render(){
+  const cv = $("cv"), dpr = Math.max(2, devicePixelRatio || 1);
+  const W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+  if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)) { cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
+  const c = cv.getContext("2d"); c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,W,H);
+  if (!S.draw) return;
+  const { paths, T, dep, bands, best, worst } = S.draw;
+  const prog = reduce ? 1 : Math.min(1, (performance.now() - revealStart) / 1600);
+  const upto = Math.max(1, Math.floor(T * (1 - Math.pow(1 - prog, 3))));
+  let mx = 1, mn = 1; paths.forEach(p => p.forEach(v => { if (v > mx) mx = v; if (v < mn) mn = v; }));
+  const lo = Math.log(Math.max(0.02, Math.min(0.4, mn * 0.8))), hi = Math.log(Math.max(1.6, mx * 1.15));
+  const pad = {l:70, r:108, t:16, b:34};
+  const X = k => pad.l + (W - pad.l - pad.r) * k / T;
+  const Y = v => pad.t + (H - pad.t - pad.b) * (1 - (Math.log(Math.max(v, Math.exp(lo))) - lo) / (hi - lo));
+  S.geo = { pad, W, T };
+  const line = (arr, n) => { c.beginPath(); for (let k = 0; k <= n; k++) k ? c.lineTo(X(k), Y(arr[k])) : c.moveTo(X(k), Y(arr[k])); };
+  const yHalf = Y(0.5);
+  if (yHalf < H - pad.b){
+    const g = c.createLinearGradient(0, yHalf, 0, H - pad.b); g.addColorStop(0, "rgba(255,90,78,.08)"); g.addColorStop(1, "rgba(255,90,78,0)");
+    c.fillStyle = g; c.fillRect(pad.l, yHalf, W - pad.l - pad.r, H - pad.b - yHalf);
+    c.fillStyle = "rgba(255,90,78,.6)"; c.font = "10px JetBrains Mono, monospace"; c.textAlign = "left"; c.fillText("−50% DANGER ZONE", pad.l + 8, yHalf + 14);
+  }
+  c.font = "10px JetBrains Mono, monospace"; c.textAlign = "right";
+  [0.02,0.05,0.1,0.25,0.5,1,1.5,2,3,5,10,20,50,100,500,1000].forEach(v => {
+    if (Math.log(v) < lo || Math.log(v) > hi) return;
+    const y = Y(v);
+    c.strokeStyle = v === 1 ? "rgba(139,143,151,.55)" : "rgba(255,255,255,.045)"; c.setLineDash(v === 1 ? [4,4] : []);
+    c.beginPath(); c.moveTo(pad.l, y); c.lineTo(W - pad.r, y); c.stroke();
+    c.fillStyle = v === 1 ? "#ececee" : "#474a50"; c.fillText(money(dep*v), pad.l - 10, y + 3);
+  });
+  c.setLineDash([]); c.textAlign = "center"; c.fillStyle = "#474a50";
+  [0, 25, 50, 75, 100].forEach(k => c.fillText(k, X(k), H - 14));
+  c.fillText("trades →", (pad.l + W - pad.r) / 2, H - 1);
+  paths.forEach((p, i) => { if (i === best || i === worst) return; c.strokeStyle = p[T] >= 1 ? "rgba(236,240,245,.06)" : "rgba(255,90,78,.08)"; c.lineWidth = 1; line(p, upto); c.stroke(); });
+  const band = (a, b, fill) => { c.beginPath(); for (let k = 0; k <= upto; k++) k ? c.lineTo(X(k), Y(a[k])) : c.moveTo(X(k), Y(a[k])); for (let k = upto; k >= 0; k--) c.lineTo(X(k), Y(b[k])); c.closePath(); c.fillStyle = fill; c.fill(); };
+  band(bands.p90, bands.p10, "rgba(124,196,255,.06)"); band(bands.p75, bands.p25, "rgba(124,196,255,.08)");
+  c.lineWidth = 1.4;
+  c.strokeStyle = "rgba(95,212,154,.9)"; line(paths[best], upto); c.stroke();
+  c.strokeStyle = "rgba(255,90,78,.9)"; line(paths[worst], upto); c.stroke();
+  c.shadowColor = "rgba(124,196,255,.9)"; c.shadowBlur = 16; c.strokeStyle = "#ffffff"; c.lineWidth = 2.2; line(bands.p50, upto); c.stroke(); c.shadowBlur = 0;
+  const ends = [{v: paths[best][upto], col: "#5fd49a", t: "best"}, {v: bands.p50[upto], col: "#ffffff", t: "median"}, {v: paths[worst][upto], col: "#ff5a4e", t: "worst"}]
+    .map(e => ({...e, y: Y(e.v)})).sort((a,b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i-1].y < 26) ends[i].y = ends[i-1].y + 26;
+  ends.forEach(e => {
+    const x = X(upto);
+    c.fillStyle = e.col; c.beginPath(); c.arc(x, Y(e.v), 3.2, 0, 7); c.fill();
+    c.strokeStyle = e.col + "55"; c.lineWidth = 1; c.beginPath(); c.moveTo(x + 5, Y(e.v)); c.lineTo(x + 14, e.y); c.stroke();
+    c.textAlign = "left"; c.font = "9px JetBrains Mono, monospace"; c.fillStyle = "#5a5e66"; c.fillText(e.t.toUpperCase(), x + 18, e.y - 4);
+    c.font = "12px JetBrains Mono, monospace"; c.fillStyle = e.col; c.fillText(money(dep*e.v), x + 18, e.y + 9);
+  });
+  if (hoverK !== null && prog >= 1){
+    const x = X(hoverK);
+    c.strokeStyle = "rgba(124,196,255,.45)"; c.lineWidth = 1; c.setLineDash([2,3]); c.beginPath(); c.moveTo(x, pad.t); c.lineTo(x, H - pad.b); c.stroke(); c.setLineDash([]);
+    [[paths[best][hoverK], "#5fd49a"], [bands.p50[hoverK], "#ffffff"], [paths[worst][hoverK], "#ff5a4e"]].forEach(([v, col]) => {
+      c.fillStyle = "#0a0a0b"; c.beginPath(); c.arc(x, Y(v), 5, 0, 7); c.fill(); c.strokeStyle = col; c.lineWidth = 1.6; c.beginPath(); c.arc(x, Y(v), 4.5, 0, 7); c.stroke();
+    });
+  }
+  if (prog < 1) requestAnimationFrame(render);
+}
+addEventListener("resize", () => { render(); if (S.m) drawLadder(S.m); });
+(() => {
+  const cv = $("cv"), tip = $("tip");
+  cv.addEventListener("pointermove", e => {
+    if (!S.draw || !S.geo) return;
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, { pad, W, T } = S.geo;
+    const k = Math.round((x - pad.l) / (W - pad.l - pad.r) * T);
+    if (k < 0 || k > T) { hoverK = null; tip.classList.remove("on"); render(); return; }
+    hoverK = k; render();
+    const { paths, dep, bands, best, worst, upK } = S.draw;
+    const row = (l, v, col) => `<div class="r"><span>${l}</span><b style="${col ? "color:" + col : ""}">${money(dep*v)}</b></div>`;
+    tip.innerHTML = `<div class="h">After trade ${k}</div>` + row("Luckiest", paths[best][k], "var(--green)") + row("Top 10%", bands.p90[k]) +
+      row("Median", bands.p50[k], "#fff") + row("Bottom 10%", bands.p10[k]) + row("Unluckiest", paths[worst][k], "var(--red)") +
+      `<div class="r" style="margin-top:4px;border-top:1px solid var(--line);padding-top:6px"><span>In profit</span><b>${Math.round(upK[k]*100)}%</b></div>`;
+    tip.style.left = (x + 18 + 230 > r.width ? x - 18 - tip.offsetWidth : x + 18) + "px"; tip.style.top = "20px"; tip.classList.add("on");
+  });
+  cv.addEventListener("pointerleave", () => { hoverK = null; tip.classList.remove("on"); render(); });
+})();
+$("reroll").addEventListener("click", () => { S.seed = (Math.random()*1e9)|0; sim(true); });
+
+/* ============ motion: headline, reveals, cursor light ============ */
+(() => {
+  let i = 0;
+  const wrap = node => [...node.childNodes].forEach(n => {
+    if (n.nodeType === 3) {
+      const f = document.createDocumentFragment();
+      n.textContent.split(/(\s+)/).forEach(part => {
+        if (!part) return; if (/^\s+$/.test(part)) { f.append(part); return; }
+        const s = document.createElement("span"); s.className = "w"; s.textContent = part; s.style.animationDelay = (0.2 + i++ * 0.09) + "s"; f.append(s);
+      });
+      n.replaceWith(f);
+    } else wrap(n);
+  });
+  wrap($("title"));
+})();
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), {threshold:.08});
+document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+document.querySelectorAll(".panel").forEach(p => p.addEventListener("pointermove", e => {
+  const r = p.getBoundingClientRect(); p.style.setProperty("--mx", (e.clientX - r.left) + "px"); p.style.setProperty("--my", (e.clientY - r.top) + "px");
+}));
+
+/* ============ HERO: fig. 0 — a fan of possible futures, in 3D ============ */
+(() => {
+  const cv = $("hero"), ctx = cv.getContext("2d"), fig = $("heroFig");
+  const N = 130, T = 200, rnd = rng(1234);
+  // market-like ticks: gaussian returns × clustered volatility (GARCH-ish) × rare jumps (fat tails)
+  const KN = 1600, gauss = () => { let s = 0; for (let j = 0; j < 6; j++) s += rnd(); return (s - 3) * 1.41; };
+  const knots = Array.from({length: N}, () => {
+    const a = new Float32Array(KN); let v = 1;
+    for (let j = 0; j < KN; j++) {
+      const g = gauss();
+      v = Math.sqrt(0.06 + 0.86 * v * v + 0.08 * g * g);            // volatility clustering
+      const jump = rnd() < 0.012 ? (rnd() < .5 ? -1 : 1) * (2.5 + rnd() * 3) : 0;   // gaps / wicks
+      a[j] = g * v + jump;
+    }
+    return a;
+  });
+  const depth = Array.from({length: N}, (_, i) => (i / (N - 1) - .5) * 2);          // z, −1 … 1
+  // linear between ticks: the series slides forward smoothly but stays jagged
+  const noise = (i, x) => { const a = Math.floor(x), f = x - a, k = knots[i]; return k[a % KN] * (1 - f) + k[(a + 1) % KN] * f; };
+  const comets = Array.from({length: 6}, (_, j) => ({ path: Math.floor(rnd() * N), ph: j / 6, sp: .13 + rnd() * .08 }));
+
+  let W = 0, H = 0, dpr = 2, mx = 0, my = 0, tmx = 0, tmy = 0, sig = .06, visible = true;
+  const t0 = performance.now();
+  const size = () => { dpr = Math.max(2, Math.min(3, devicePixelRatio || 1)); W = cv.clientWidth; H = cv.clientHeight; cv.width = W*dpr; cv.height = H*dpr; };
+  size(); addEventListener("resize", size);
+  fig.addEventListener("pointermove", e => { const r = fig.getBoundingClientRect(); tmx = (e.clientX - r.left) / r.width - .5; tmy = (e.clientY - r.top) / r.height - .5;
+    $("figXY").textContent = `x ${(tmx*2).toFixed(2)} · y ${(-tmy*2).toFixed(2)}`; });
+  fig.addEventListener("pointerleave", () => { tmx = 0; tmy = 0; });
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) requestAnimationFrame(frame); }).observe(cv);
+  const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+  const ys = Array.from({length: N}, () => new Float32Array(T + 1));
+  const soft = y => y > 0 ? 1.15 * Math.tanh(y / 1.15) : 0.98 * Math.tanh(y / 0.98);   // compress the edges instead of clipping
+
+  function frame(now){
+    if (!visible) return;
+    const t = reduce ? 30 : (now - t0) / 1000;
+    $("figT").textContent = `t = ${String(Math.floor(t)).padStart(2,"0")}.${String(Math.floor((t%1)*100)).padStart(2,"0")} s`;
+    mx += (tmx - mx) * .04; my += (tmy - my) * .04;
+    // volatility of the fan follows the risk you set
+    const m = S.m, r = m ? m.r : 1;
+    const target = .035 + Math.min(.085, r * .014) + (m && m.liqBeforeStop ? .04 : 0);
+    sig += (target - sig) * .035;
+    const heat = Math.min(1, Math.max(0, (r - 2) / 6));
+    const drift = m && m.rr ? Math.max(-.0025, Math.min(.0035, (num("wr")/100 * (1 + m.rr) - 1) * .0024)) : .0009;
+
+    // build paths: the noise window slides forward, so the futures keep flowing
+    const flow = t * 5;
+    for (let i = 0; i < N; i++) {
+      let y = 0; const Y = ys[i]; Y[0] = 0;
+      for (let k = 1; k <= T; k++) { y += noise(i, flow + k + i * 11) * sig * .42 + drift; Y[k] = y; }
+    }
+
+    // camera: fixed three-quarter view, parallax from the cursor
+    const ry = -0.62 + mx * .5, rx = -0.30 + my * .25;
+    const cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx);
+    const S0 = Math.min(W, H) * .30, D = 4.2, ox = W * .52, oy = H * .56;
+    const P = (x, y, z) => { const x1 = x*cy + z*sy, z1 = -x*sy + z*cy, y1 = y*cx - z1*sx, z2 = y*sx + z1*cx, s = D / (D + z2); return [ox + x1*S0*s, oy - y1*S0*s, z2, s]; };
+    const X = k => -1.25 + 2.5 * k / T, Z = i => depth[i] * .95;
+
+    ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+    // key light
+    const kl = ctx.createRadialGradient(W*.72, H*.25, 0, W*.72, H*.25, W*.8);
+    kl.addColorStop(0, "rgba(124,196,255,.08)"); kl.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = kl; ctx.fillRect(0,0,W,H);
+
+    // floor grid (gives the space depth)
+    const fy = -1.05, intro = ease((t - .1) / 1.2);
+    ctx.lineWidth = .7;
+    for (let g = 0; g <= 10; g++) {
+      const x = -1.25 + 2.5 * g / 10, a = P(x, fy, -1), b = P(x, fy, 1);
+      ctx.strokeStyle = `rgba(255,255,255,${.05 * intro})`; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+    for (let g = 0; g <= 6; g++) {
+      const z = -1 + 2 * g / 6, a = P(-1.25, fy, z), b = P(1.25, fy, z);
+      ctx.strokeStyle = `rgba(255,255,255,${.05 * intro})`; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+
+    // ±2σ√t cone, on the middle plane
+    const reveal = ease((t - .4) / 1.8), upto = Math.max(1, Math.floor(T * reveal));
+    ctx.setLineDash([3, 5]); ctx.lineWidth = .9;
+    [1, -1].forEach(sg => {
+      ctx.strokeStyle = "rgba(124,196,255,.38)"; ctx.beginPath();
+      for (let k = 0; k <= upto; k++) { const q = P(X(k), sg * 2 * sig * .42 * 1.12 * Math.sqrt(k) + drift * k, 0); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    // breakeven plane: the level every future is measured against
+    const be = [P(-1.25, 0, -1), P(1.25, 0, -1), P(1.25, 0, 1), P(-1.25, 0, 1)];
+    ctx.fillStyle = `rgba(255,255,255,${.022 * intro})`; ctx.beginPath(); be.forEach((q, j) => j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = `rgba(255,255,255,${.16 * intro})`; ctx.lineWidth = .8; ctx.setLineDash([2, 4]);
+    ctx.beginPath(); ctx.moveTo(be[3][0], be[3][1]); ctx.lineTo(be[2][0], be[2][1]); ctx.stroke(); ctx.setLineDash([]);
+
+    // the futures, back to front, glowing — each stretch coloured by where it is: profit, breakeven, loss
+    ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    const order = [...Array(N).keys()].sort((a, b) => P(0,0,Z(b))[2] - P(0,0,Z(a))[2]);
+    let mid = 0, midV = Infinity; const finals = ys.map(Y => Y[T]).slice().sort((a,b)=>a-b), medV = finals[N >> 1];
+    ys.forEach((Y, i) => { const d = Math.abs(Y[T] - medV); if (d < midV) { midV = d; mid = i; } });
+    const EPS = .045;                                                      // breakeven band
+    const zone = y => y > EPS ? 0 : y < -EPS ? 2 : 1;
+    const ZC = ["95,212,154", "205,212,222", "255,90,78"], ZA = [.34, .42, .34];
+    let cnt = [0, 0, 0];
+    for (const i of order) {
+      const Y = ys[i], zf = P(0, 0, Z(i));
+      const near = Math.max(0, Math.min(1, .5 - zf[2] * .5));          // 1 = closest to camera
+      const fade = .3 + .7 * near;
+      cnt[zone(Y[upto])]++;
+      ctx.lineWidth = .5 + near * .8;
+      let z0 = zone(Y[0]), q0 = P(X(0), soft(Y[0]), Z(i));
+      ctx.beginPath(); ctx.moveTo(q0[0], q0[1]);
+      for (let k = 1; k <= upto; k++) {
+        const q = P(X(k), soft(Y[k]), Z(i)), z = zone(Y[k]);
+        ctx.lineTo(q[0], q[1]);
+        if (z !== z0 || k === upto) {
+          ctx.strokeStyle = `rgba(${ZC[z0]},${(ZA[z0] * fade * (z0 === 2 ? 1 + heat * .4 : 1)).toFixed(3)})`; ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(q[0], q[1]); z0 = z;
+        }
+      }
+    }
+    if ((frame.n = (frame.n || 0) + 1) % 12 === 0) {
+      $("figMix").innerHTML = `<b style="color:var(--green)">● ${cnt[0]} up</b> · <b style="color:#cdd4de">● ${cnt[1]} BE</b> · <b style="color:var(--red)">● ${cnt[2]} down</b>`;
+    }
+    // median future, brightest
+    ctx.shadowColor = "rgba(124,196,255,.9)"; ctx.shadowBlur = 14; ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    for (let k = 0; k <= upto; k++) { const q = P(X(k), soft(ys[mid][k]), 0); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
+    ctx.stroke(); ctx.shadowBlur = 0;
+
+    // comets racing along futures
+    if (reveal >= 1) comets.forEach(c => {
+      const u = ((t * c.sp + c.ph) % 1), kk = u * T, Y = ys[c.path];
+      const pt = k => P(X(k), soft(Y[Math.min(T, Math.max(0, Math.round(k)))]), Z(c.path));
+      for (let j = 0; j < 22; j++) {
+        const k1 = kk - j * .9, k2 = kk - (j + 1) * .9; if (k2 < 0) break;
+        const A = pt(k1), B = pt(k2), f = 1 - j / 22;
+        ctx.strokeStyle = `rgba(124,196,255,${(f * f * .85).toFixed(3)})`; ctx.lineWidth = .8 + f * 2.2;
+        ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
+      }
+      const q = pt(kk), g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], 22);
+      g.addColorStop(0, "rgba(124,196,255,.55)"); g.addColorStop(.4, "rgba(124,196,255,.12)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q[0], q[1], 22, 0, 7); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(q[0], q[1], 1.8, 0, 7); ctx.fill();
+    });
+    ctx.globalCompositeOperation = "source-over";
+
+    // lightning: every few seconds one future strikes, with forks and a flicker
+    if (reveal >= 1 && !reduce) {
+      if (!frame.next) frame.next = t + 1.2;
+      if (!frame.st && t >= frame.next) {
+        const path = Math.floor(Math.random() * N);
+        const forks = Array.from({length: 4 + Math.floor(Math.random() * 4)}, () => {
+          const k = 10 + Math.floor(Math.random() * (T - 30)), segs = [];
+          let dx = 0, dy = 0; const dir = Math.random() < .5 ? -1 : 1;
+          for (let j = 0; j < 5 + Math.floor(Math.random() * 6); j++) { dx += 4 + Math.random() * 9; dy += dir * (2 + Math.random() * 10) * (Math.random() < .25 ? -1 : 1); segs.push([dx, dy]); }
+          return {k, segs};
+        });
+        frame.st = {path, t0: t, forks}; frame.next = t + 2.4 + Math.random() * 3.6;
+      }
+      if (frame.st) {
+        const u = (t - frame.st.t0) / .55;
+        if (u >= 1) frame.st = null;
+        else {
+          const I = u < .07 ? 1 : u < .14 ? .25 : u < .22 ? .95 : u < .3 ? .4 : (1 - u) * .7;
+          const Y = ys[frame.st.path], zi = Z(frame.st.path);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = `rgba(124,196,255,${(.07 * I).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
+          const pts = []; for (let k = 0; k <= T; k++) pts.push(P(X(k), soft(Y[k]), zi));
+          [[7, .18], [3, .45], [1.3, 1]].forEach(([lw, al]) => {
+            ctx.strokeStyle = lw > 2 ? `rgba(124,196,255,${(al * I).toFixed(3)})` : `rgba(255,255,255,${(al * I).toFixed(3)})`;
+            ctx.lineWidth = lw; ctx.beginPath(); pts.forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke();
+          });
+          frame.st.forks.forEach(f => {
+            const o = pts[f.k]; ctx.lineWidth = .9; ctx.strokeStyle = `rgba(220,240,255,${(.75 * I).toFixed(3)})`;
+            ctx.beginPath(); ctx.moveTo(o[0], o[1]); f.segs.forEach(([dx, dy]) => ctx.lineTo(o[0] + dx, o[1] + dy)); ctx.stroke();
+          });
+          const end = pts[T], g = ctx.createRadialGradient(end[0], end[1], 0, end[0], end[1], 40);
+          g.addColorStop(0, `rgba(255,255,255,${(.6 * I).toFixed(3)})`); g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(end[0], end[1], 40, 0, 7); ctx.fill();
+          ctx.globalCompositeOperation = "source-over";
+        }
+      }
+    }
+
+    // "now" — the single point every future starts from
+    const o = P(X(0), 0, 0), pulse = (t * .6) % 1;
+    ctx.strokeStyle = `rgba(124,196,255,${(1 - pulse) * .6})`; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(o[0], o[1], 4 + pulse * 22, 0, 7); ctx.stroke();
+    const og = ctx.createRadialGradient(o[0], o[1], 0, o[0], o[1], 18);
+    og.addColorStop(0, "rgba(255,255,255,.9)"); og.addColorStop(.3, "rgba(124,196,255,.35)"); og.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = og; ctx.beginPath(); ctx.arc(o[0], o[1], 18, 0, 7); ctx.fill();
+
+    // annotations
+    const ann = ease((t - 2.2) / 1.2);
+    if (ann > 0) {
+      ctx.globalAlpha = ann; ctx.font = "11px 'JetBrains Mono', monospace";
+      ctx.fillStyle = "rgba(236,240,245,.8)"; ctx.fillText("now", o[0] - 12, o[1] + 26);
+      const ax = P(X(T), fy, 1.05), ax0 = P(X(0), fy, 1.05);
+      ctx.strokeStyle = "rgba(236,240,245,.3)"; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(ax0[0], ax0[1]); ctx.lineTo(ax[0], ax[1]); ctx.stroke();
+      ctx.fillStyle = "rgba(236,240,245,.5)"; ctx.fillText("trades →", ax[0] - 58, ax[1] + 16);
+      const bl = P(1.25, 0, 1); ctx.fillStyle = "rgba(236,240,245,.55)"; ctx.fillText("breakeven", Math.min(W - 70, bl[0] - 30), bl[1] + 16);
+      const cu = P(X(T), 2 * sig * .42 * 1.12 * Math.sqrt(T) + drift * T, 0);
+      ctx.fillStyle = "rgba(124,196,255,.85)"; ctx.fillText("+2σ√t", Math.min(W - 52, cu[0] + 8), Math.max(14, cu[1]));
+      ctx.globalAlpha = 1;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
+/* ============ atmosphere: formula strip, panel corners, scroll progress ============ */
+(() => {
+  const F = [
+    "<b>F₁</b> · d₁ = <b>F₂</b> · d₂",
+    "size = <b>risk</b> ⁄ (stop + fees)",
+    "f* = W − (1 − W) ⁄ <b>R</b>",
+    "σ<b>√t</b>",
+    "liq = P − s · m ⁄ q ⁄ (1 − <b>l</b> · s)",
+    "E[R] = w · R − (1 − w)",
+    "BE = P · (1 + s · <b>2φ</b>)",
+    "ATR₁₄ × <b>1.5</b>",
+    "(1 − r)<sup>n</sup>",
+  ];
+  const html = F.map(f => `<span>${f}</span>`).join("");
+  $("fTrack").innerHTML = html + html;
+  document.querySelectorAll(".panel").forEach(p => p.insertAdjacentHTML("afterbegin", '<div class="pbrk"></div>'));
+  document.querySelectorAll(".panel").forEach((p, i) => p.style.setProperty("--d", i));
+  document.querySelectorAll(".panel").forEach((p, i) => p.style.setProperty("animation-delay", "0s"));
+  const bar = $("progress");
+  const onScroll = () => { const h = document.documentElement; bar.style.width = (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight) * 100) + "%"; };
+  addEventListener("scroll", onScroll, {passive: true}); onScroll();
+})();
+
+/* ============ boot ============ */
+load();
+$("riskR").value = $("risk").value; $("simRisk").value = $("risk").value; $("levR").value = $("lev").value;
+calc(); sim(true);
+refreshMarket(); setInterval(refreshMarket, 20000);
+</script>
+<script src="zeus-bot.js"></script>
+<script src="zeus-autopilot.js"></script>
+</body>
+</html>
