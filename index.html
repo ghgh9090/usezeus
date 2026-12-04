@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ZEUS — Risk-normalized autopilot.</title>
+<meta name="description" content="ZEUS is a trading bot for Hyperliquid perps: it finds entries, sizes risk and manages exits. Paper trading on live prices.">
+<meta name="twitter:site" content="@usezeusbot">
+<meta property="og:title" content="ZEUS — Risk-normalized autopilot.">
+<meta property="og:url" content="https://usezeus.me/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -42,6 +46,11 @@
   .btn.solid{background:#ececee;color:#0a0a0b;border-color:#ececee}
   .btn.solid:hover{background:#fff;box-shadow:0 0 30px rgba(255,255,255,.15)}
   .btn.sm{padding:7px 11px;font-size:11px}
+  .nav-r{display:flex;align-items:center;gap:10px}
+  .xlink{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--line2,#2a2c31);color:#b9b9c1;transition:color .2s,border-color .2s,background .2s}
+  .xlink:hover{color:#fff;border-color:#5a5e66;background:rgba(255,255,255,.03)}
+  .foot-x{color:#bfe3ff;text-decoration:none;border-bottom:1px solid rgba(191,227,255,.3)}
+  .foot-x:hover{border-color:#bfe3ff}
   @media(max-width:900px){.links{display:none}}
   .ticker{display:flex;align-items:center;border-bottom:1px solid var(--line);height:34px;overflow:hidden;font-size:11px;background:rgba(10,10,11,.6);position:relative;z-index:2}
   .tk-live{flex:none;padding:0 16px;color:var(--acc);height:100%;display:flex;align-items:center;gap:8px;border-right:1px solid var(--line);background:var(--bg);z-index:1}
@@ -380,7 +389,10 @@
     <div class="links">
       <a href="#auto"><b>§1</b> Autopilot</a><a href="#s1"><b>§2</b> Sizer</a><a href="#s2"><b>§3</b> Ladder</a><a href="#s3"><b>§4</b> Sessions</a><a href="#s4"><b>§5</b> Forecast</a>
     </div>
-    <a class="btn" href="#auto">Launch autopilot →</a>
+    <div class="nav-r">
+      <a class="xlink" href="https://x.com/usezeusbot" target="_blank" rel="noopener" aria-label="ZEUS on X (@usezeusbot)" title="@usezeusbot on X"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+      <a class="btn" href="#auto">Launch autopilot →</a>
+    </div>
   </div>
 </nav>
 <div class="ticker">
@@ -697,7 +709,7 @@
   </section>
 
   <footer>
-    <div>ZEUS · v0.3 · Paper trading. Math, not financial advice.<br>Liquidation uses Hyperliquid's isolated-margin formula with maintenance = half the initial margin at max leverage; tiered markets may differ.</div>
+    <div>ZEUS · v0.3 · Paper trading. Math, not financial advice. · Follow <a class="foot-x" href="https://x.com/usezeusbot" target="_blank" rel="noopener">@usezeusbot</a> on X<br>Liquidation uses Hyperliquid's isolated-margin formula with maintenance = half the initial margin at max leverage; tiered markets may differ.</div>
     <div style="text-align:right">Fees: 0.045% taker · 0.015% maker (base tier)<br>ΜΕΤΡΟΝ ΑΡΙΣΤΟΝ — measure is best</div>
   </footer>
 </div>
